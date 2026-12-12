@@ -4,7 +4,7 @@ import {
   setPersistence, signInWithPopup, signOut
 } from 'https://www.gstatic.com/firebasejs/13.5.0/firebase-auth.js';
 import {
-  doc, getDocFromServer, getFirestore, runTransaction
+  collection, doc, getDocFromServer, getFirestore, onSnapshot, query, runTransaction, setDoc, where
 } from 'https://www.gstatic.com/firebasejs/13.5.0/firebase-firestore.js';
 
 const app = initializeApp({
@@ -28,6 +28,14 @@ const signOutButton = byId('sign-out');
 const editButton = byId('edit-storefront');
 const accountStatus = byId('account-status');
 const editor = byId('storefront-editor');
+const manageButton = byId('manage-access');
+const permissionPanel = byId('access-panel');
+const permissionForm = byId('access-form');
+const emailInput = byId('editor-email');
+const accessList = byId('editor-access-list');
+const accessStatus = byId('access-status');
+const grantButton = byId('grant-access');
+const members = collection(database, 'editors');
 const form = byId('editor-form');
 const productList = byId('editor-products');
 const copyList = byId('editor-copy');
@@ -46,6 +54,11 @@ const maximumProducts = 80;
 const contentLimit = 850000;
 
 let authorized = false;
+let isOwner = false;
+let editorEmail = null;
+let permissionBusy = false;
+let stopOwnPermission = () => {};
+let stopPermissionList = () => {};
 let draftRevision = 0;
 let loginAttempt = 0;
 let editorAttempt = 0;
@@ -60,7 +73,8 @@ function validate(content) {
     throw new Error('O conteúdo publicado está em um formato inválido.');
   }
   for (const key of Object.keys(view.fields)) {
-    if (typeof content.copy[key] !== 'string' || content.copy[key].length > 500) {
+    const maximumLength = key === 'mark' ? 3 : 500;
+    if (typeof content.copy[key] !== 'string' || content.copy[key].length > maximumLength) {
       throw new Error('Confira os textos da vitrine.');
     }
   }
@@ -86,7 +100,11 @@ function readSnapshot(snapshot) {
   if (!Number.isSafeInteger(revision) || revision < 1) {
     throw new Error('A versão do conteúdo publicado é inválida.');
   }
-  return { content: validate(JSON.parse(content)), revision };
+  const saved = JSON.parse(content);
+  return {
+    content: validate({ ...saved, copy: { ...view.initial.copy, ...saved.copy } }),
+    revision
+  };
 }
 
 function labeledField(labelText, key, value, type, limit) {
@@ -216,7 +234,9 @@ async function openEditor() {
     draftRevision = revision;
     copyList.replaceChildren();
     for (const [key, label] of Object.entries(view.fields)) {
-      const field = labeledField(label, key, content.copy[key], 'textarea', 500);
+      const compact = ['mark', 'pageTitle', 'offerBadge', 'searchPlaceholder'].includes(key);
+      const field = labeledField(label, key, content.copy[key], compact ? 'text' : 'textarea', key === 'mark' ? 3 : 500);
+      field.input.required = key === 'mark' || key === 'pageTitle';
       copyList.append(field.label);
     }
     productList.replaceChildren();
@@ -224,7 +244,7 @@ async function openEditor() {
     editor.hidden = false;
     editStatus.textContent = '';
     editor.scrollIntoView({ block: 'start' });
-    copyList.querySelector('textarea').focus({ preventScroll: true });
+    copyList.querySelector('input, textarea').focus({ preventScroll: true });
   } catch {
     if (authorized && attempt === editorAttempt) {
       accountStatus.textContent = 'Não foi possível carregar o editor. Tente novamente.';
@@ -257,7 +277,7 @@ form.addEventListener('submit', async event => {
   const attempt = editorAttempt;
   const revision = draftRevision;
   try {
-    const copy = Object.fromEntries([...copyList.querySelectorAll('textarea')].map(input =>
+    const copy = Object.fromEntries([...copyList.querySelectorAll('input, textarea')].map(input =>
       [input.name, input.value.trim()]
     ));
     const products = [...productList.children].map(card => card.readOffer());
@@ -318,24 +338,130 @@ signOutButton.addEventListener('click', async () => {
   }
 });
 
+function displayEditorAccess(canEdit) {
+  authorized = canEdit;
+  editButton.hidden = !canEdit;
+  if (!canEdit) closeEditor();
+  accountStatus.textContent = auth.currentUser && !canEdit ? 'Acesso de visualização.' : '';
+}
+
+function closePermissionPanel() {
+  if (!permissionPanel) return;
+  stopPermissionList();
+  stopPermissionList = () => {};
+  permissionPanel.hidden = true;
+  accessList.replaceChildren();
+  accessStatus.textContent = '';
+  permissionForm.reset();
+}
+
+async function changePermission(email, active) {
+  if (!isOwner || permissionBusy) return;
+  permissionBusy = true;
+  grantButton.disabled = true;
+  try {
+    await setDoc(doc(members, email), { active });
+    if (!isOwner || permissionPanel.hidden) return;
+    if (active) permissionForm.reset();
+    accessStatus.textContent = active
+      ? 'Acesso concedido a ' + email + '.'
+      : 'Acesso revogado para ' + email + '.';
+  } catch {
+    if (isOwner && !permissionPanel.hidden) {
+      accessStatus.textContent = 'Não foi possível alterar a permissão. Tente novamente.';
+    }
+  } finally {
+    grantButton.disabled = false;
+    permissionBusy = false;
+  }
+}
+
+if (permissionPanel) {
+  manageButton.addEventListener('click', () => {
+    if (!isOwner || !permissionPanel.hidden) return;
+    permissionPanel.hidden = false;
+    permissionPanel.scrollIntoView({ block: 'start' });
+    emailInput.focus({ preventScroll: true });
+    const activeMembers = query(members, where('active', '==', true));
+    stopPermissionList = onSnapshot(activeMembers, snapshot => {
+      if (!isOwner || permissionPanel.hidden) return;
+      const entries = snapshot.docs
+        .sort((left, right) => left.id.localeCompare(right.id))
+        .map(member => {
+          const item = document.createElement('li');
+          const label = document.createElement('span');
+          label.textContent = member.id;
+          const revoke = document.createElement('button');
+          revoke.type = 'button';
+          revoke.textContent = 'Revogar acesso';
+          revoke.setAttribute('aria-label', 'Revogar acesso de ' + member.id);
+          revoke.addEventListener('click', () => changePermission(member.id, false));
+          item.append(label, revoke);
+          return item;
+        });
+      if (!entries.length) {
+        const item = document.createElement('li');
+        item.textContent = 'Nenhum editor convidado.';
+        entries.push(item);
+      }
+      accessList.replaceChildren(...entries);
+    }, () => {
+      accessStatus.textContent = 'Não foi possível carregar os editores.';
+    });
+  });
+  byId('close-access').addEventListener('click', closePermissionPanel);
+  permissionForm.addEventListener('submit', event => {
+    event.preventDefault();
+    const email = emailInput.value.trim().toLowerCase();
+    if (email === owner) {
+      accessStatus.textContent = 'A conta proprietária já pode editar a vitrine.';
+      return;
+    }
+    if (!permissionForm.reportValidity() || !/^[^ @/]+@[^ @/]+[.][^ @/]+$/.test(email)) {
+      accessStatus.textContent = 'Informe um e-mail válido da conta Google.';
+      return;
+    }
+    changePermission(email, true);
+  });
+}
+
 onIdTokenChanged(auth, async user => {
   const attempt = ++loginAttempt;
+  stopOwnPermission();
+  stopOwnPermission = () => {};
   signInButton.hidden = Boolean(user);
   signOutButton.hidden = !user;
-  let canEdit = false;
-  if (user && user.email === owner && user.emailVerified) {
+  const email = user?.email?.toLowerCase();
+  let verifiedGoogle = false;
+  if (email && user.emailVerified) {
     try {
       const token = await user.getIdTokenResult();
-      canEdit = token.signInProvider === 'google.com';
+      verifiedGoogle = token.signInProvider === 'google.com';
     } catch {
-      canEdit = false;
+      verifiedGoogle = false;
     }
   }
   if (attempt !== loginAttempt) return;
-  authorized = canEdit;
-  editButton.hidden = !authorized;
-  if (!authorized) closeEditor();
-  accountStatus.textContent = user && !authorized ? 'Acesso de visualização.' : '';
+
+  const previousEmail = editorEmail;
+  editorEmail = verifiedGoogle ? email : null;
+  isOwner = verifiedGoogle && email === owner;
+  if (manageButton) manageButton.hidden = !isOwner;
+  if (!isOwner) closePermissionPanel();
+  if (isOwner) {
+    displayEditorAccess(true);
+  } else if (verifiedGoogle && /^[^ @/]+@[^ @/]+[.][^ @/]+$/.test(email)) {
+    if (previousEmail !== email) displayEditorAccess(false);
+    stopOwnPermission = onSnapshot(doc(members, email), { includeMetadataChanges: true }, snapshot => {
+      if (attempt === loginAttempt && !snapshot.metadata.fromCache) {
+        displayEditorAccess(snapshot.exists() && snapshot.data().active === true);
+      }
+    }, () => {
+      if (attempt === loginAttempt) displayEditorAccess(false);
+    });
+  } else {
+    displayEditorAccess(false);
+  }
 });
 
 getDocFromServer(storefront).then(snapshot => {
