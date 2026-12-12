@@ -1,11 +1,12 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.5.0/firebase-app.js';
 import {
-  browserSessionPersistence, getAuth, GoogleAuthProvider, onIdTokenChanged,
+  browserLocalPersistence, browserSessionPersistence, getAuth, GoogleAuthProvider, onIdTokenChanged,
   setPersistence, signInWithPopup, signOut
 } from 'https://www.gstatic.com/firebasejs/13.5.0/firebase-auth.js';
 import {
   collection, doc, getDocFromServer, getFirestore, onSnapshot, query, runTransaction, setDoc, where
 } from 'https://www.gstatic.com/firebasejs/13.5.0/firebase-firestore.js';
+import { createImageSearch } from './product-image-search.js';
 
 const app = initializeApp({
   apiKey: 'AIzaSyCbJmUTWTTEurzWSopTu0Z67pUHfWHvBQI',
@@ -63,10 +64,9 @@ let draftRevision = 0;
 let loginAttempt = 0;
 let editorAttempt = 0;
 let publishing = false;
-const persistence = setPersistence(auth, browserSessionPersistence).then(
-  () => true,
-  () => false
-);
+const persistence = setPersistence(auth, browserLocalPersistence)
+  .catch(() => setPersistence(auth, browserSessionPersistence))
+  .then(() => true, () => false);
 
 function validate(content) {
   if (!content || !content.copy || !Array.isArray(content.products)) {
@@ -142,6 +142,7 @@ function addProduct(product = {}) {
   }
   const source = labeledField('Link HTTPS da foto (opcional)', 'img', '', 'url', 2000);
   let image = product.img || '';
+  let imageCredit = product.imageCredit || null;
   if (image.startsWith('https://')) source.input.value = image;
   const fileLabel = document.createElement('label');
   fileLabel.textContent = 'Enviar foto';
@@ -159,7 +160,9 @@ function addProduct(product = {}) {
     else preview.removeAttribute('src');
   }
   source.input.addEventListener('input', () => {
-    image = source.input.value.trim();
+    const value = source.input.value.trim();
+    if (value !== image) imageCredit = null;
+    image = value;
     refreshPreview();
   });
   let loading = false;
@@ -183,6 +186,7 @@ function addProduct(product = {}) {
       context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
       bitmap.close();
       image = canvas.toDataURL('image/jpeg', 0.68);
+      imageCredit = null;
       source.input.value = '';
       refreshPreview();
       editStatus.textContent = '';
@@ -203,6 +207,7 @@ function addProduct(product = {}) {
   removeImage.textContent = 'Remover foto';
   removeImage.addEventListener('click', () => {
     image = '';
+    imageCredit = null;
     source.input.value = '';
     refreshPreview();
   });
@@ -210,7 +215,16 @@ function addProduct(product = {}) {
   actions.className = 'editor-actions';
   actions.append(preview, removeImage, remove);
   grid.append(source.label, fileLabel);
-  card.append(legend, grid, actions);
+  const imageSearch = createImageSearch(() => card.querySelector('[name="name"]').value, result => {
+    if (publishing || loading || !authorized) return false;
+    image = result.url;
+    imageCredit = result.credit;
+    source.input.value = image;
+    refreshPreview();
+    editStatus.textContent = 'Foto selecionada. Publique a vitrine para exibi-la.';
+    return true;
+  });
+  card.append(legend, grid, actions, imageSearch);
   refreshPreview();
   card.readOffer = () => {
     if (loading) throw new Error('Aguarde o processamento das fotos.');
@@ -219,7 +233,9 @@ function addProduct(product = {}) {
       const input = card.querySelector('[name="' + key + '"]');
       values[key] = key === 'price' ? input.valueAsNumber : input.value.trim();
     }
-    return { ...values, img: image };
+    return imageCredit
+      ? { ...values, img: image, imageCredit }
+      : { ...values, img: image };
   };
   productList.append(card);
 }
