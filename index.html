@@ -63,6 +63,19 @@ footer{background:#173f32;color:#f7f4e9;padding:28px 24px}.footer-inner{max-widt
 .editor-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:14px}
 .editor [role="status"]{margin-bottom:0}
 .editor #editor-access-list{padding:0;list-style:none}.editor #editor-access-list li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid #ece9df;overflow-wrap:anywhere}.editor #access-form{margin-bottom:24px}.editor #editor-email{max-width:420px}
+.product-image-search{margin-top:14px;border:1px solid #dcd8c9;border-radius:8px;padding:10px}
+.product-image-search summary{font-size:13px;font-weight:750;cursor:pointer;color:#173f32}
+.product-image-query{display:flex;align-items:end;gap:8px;flex-wrap:wrap;margin-top:12px}
+.product-image-query label{flex:1 1 200px}
+.product-image-status{font-size:13px;color:#5b685f}
+.product-image-results{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:10px}
+.product-image-result{min-width:0;text-align:left}
+.product-image-result button{display:grid;width:100%;gap:6px;padding:6px}
+.product-image-result img{display:block;width:100%;height:105px;object-fit:contain;background:#f3f1eb;border-radius:4px}
+.product-image-result a{display:block;margin:4px 2px;color:#37644f;overflow-wrap:anywhere;font-size:11px}
+.photo img.credited-photo{object-fit:contain}
+.image-credit{color:#5b685f;font-size:10px;margin:8px 0 0;overflow-wrap:anywhere}
+.image-credit a{color:inherit;text-decoration:underline}
 .editor-preview{width:72px;height:56px;object-fit:cover;border-radius:6px}
 .editor button:disabled{opacity:.65;cursor:wait}
 </style>
@@ -184,6 +197,31 @@ function renderCategories() {
   }));
 }
 
+function appendImageCredit(container, credit) {
+  if (!credit || typeof credit.license !== 'string') return;
+  const source = safeImage(credit.source);
+  if (!source.startsWith('https://commons.wikimedia.org/')) return;
+  const line = element('p', 'image-credit');
+  const original = element('a', '', 'Foto');
+  original.href = source;
+  original.target = '_blank';
+  original.rel = 'noopener noreferrer';
+  line.append(original);
+  if (typeof credit.author === 'string' && credit.author) line.append(' · ' + credit.author.slice(0, 400));
+  const licenseUrl = safeImage(credit.licenseUrl);
+  line.append(' · ');
+  if (licenseUrl.startsWith('https://creativecommons.org/')) {
+    const license = element('a', '', credit.license.slice(0, 60));
+    license.href = licenseUrl;
+    license.target = '_blank';
+    license.rel = 'noopener noreferrer';
+    line.append(license);
+  } else {
+    line.append(credit.license.slice(0, 60));
+  }
+  container.append(line);
+}
+
 function renderProducts() {
   const query = search.value.trim().toLocaleLowerCase('pt-BR');
   const list = current.products.filter(product =>
@@ -202,6 +240,7 @@ function renderProducts() {
       image.src = source;
       image.alt = product.name;
       image.loading = 'lazy';
+      if (product.imageCredit) image.classList.add('credited-photo');
       photo.append(image);
     }
     if (current.copy.offerBadge) photo.append(element('span', 'tag', current.copy.offerBadge));
@@ -215,6 +254,7 @@ function renderProducts() {
       price,
       element('div', 'note', current.copy.productNote)
     );
+    if (source) appendImageCredit(info, product.imageCredit);
     card.append(photo, info);
     return card;
   }));
@@ -261,6 +301,6 @@ search.addEventListener('input', renderProducts);
 sort.addEventListener('change', renderProducts);
 window.soderStorefront.display(current);
 </script>
-<script type="module" src="./storefront-admin.js?v=2"></script>
+<script type="module" src="./storefront-admin.js?v=3"></script>
 </body>
 </html>
