@@ -35,31 +35,19 @@ function secureLink(value, host) {
   return '';
 }
 
-function textMetadata(value) {
-  const template = document.createElement('template');
-  template.innerHTML = typeof value === 'string' ? value : '';
-  return template.content.textContent.replace(/\s+/g, ' ').trim();
-}
-
 function asResult(page) {
   const info = page.imageinfo?.[0];
   if (!info || !/^image\/(jpeg|png|webp)$/.test(info.mime) || Math.min(info.width, info.height) < 250) return null;
 
-  const metadata = info.extmetadata;
-  const license = textMetadata(metadata?.LicenseShortName?.value);
-  const licenseUrl = secureLink(metadata?.LicenseUrl?.value, 'creativecommons.org');
-  const author = textMetadata(metadata?.Attribution?.value || metadata?.Artist?.value);
-  const freeOfAttribution = /^(CC0|public domain|domínio público)\b/i.test(license);
-  const permitsAttribution = /^CC BY(?:-SA)? \d(?:\.\d)?$/i.test(license);
-  if (!freeOfAttribution && !(permitsAttribution && licenseUrl && author)) return null;
+  const license = info.extmetadata?.LicenseShortName?.value?.trim() || '';
+  const requiresCredit = info.extmetadata?.AttributionRequired?.value === 'true';
+  if (requiresCredit || !/^(CC0(?: 1\.0)?|public domain|domínio público)$/i.test(license)) return null;
 
   const url = secureLink(info.thumburl || info.url, imageHost);
-  const source = secureLink(info.descriptionurl, commonsHost);
-  if (!url || !source) return null;
+  if (!url) return null;
   return {
     url,
-    title: page.title.replace(/^File:/i, '').replace(/\.(jpe?g|png|webp)$/i, '').replaceAll('_', ' ').slice(0, 250),
-    credit: { source, author: author.slice(0, 400), license, licenseUrl }
+    title: page.title.replace(/^File:/i, '').replace(/\.(jpe?g|png|webp)$/i, '').replaceAll('_', ' ').slice(0, 250)
   };
 }
 
@@ -72,12 +60,12 @@ async function searchCommons(term, signal) {
     generator: 'search',
     gsrnamespace: '6',
     gsrlimit: '24',
-    gsrsearch: term + ' filetype:bitmap',
+    gsrsearch: term + ' filetype:bitmap haslicense:unrestricted',
     prop: 'imageinfo',
     iiprop: 'url|size|mime|extmetadata',
     iiurlwidth: '500',
     iiextmetadatalanguage: 'en',
-    iiextmetadatafilter: 'LicenseShortName|LicenseUrl|Artist|Attribution',
+    iiextmetadatafilter: 'LicenseShortName|AttributionRequired',
     maxlag: '5'
   });
   const response = await fetch('https://' + commonsHost + '/w/api.php?' + params, {
@@ -102,7 +90,7 @@ export async function findProductImages(term, signal) {
   return [];
 }
 
-export function createImageSearch(productName, useImage) {
+export function createImageSearch(productName, ownImages, useImage) {
   const details = document.createElement('details');
   details.className = 'product-image-search';
   const summary = document.createElement('summary');
@@ -160,12 +148,7 @@ export function createImageSearch(productName, useImage) {
     imageButton.append(picture, action);
     imageButton.addEventListener('click', () => choose(result));
     picture.addEventListener('error', () => { card.hidden = true; });
-    const source = document.createElement('a');
-    source.href = result.credit.source;
-    source.target = '_blank';
-    source.rel = 'noopener noreferrer';
-    source.textContent = result.title;
-    card.append(imageButton, source);
+    card.append(imageButton);
     return card;
   }
 
@@ -182,18 +165,26 @@ export function createImageSearch(productName, useImage) {
     const request = new AbortController();
     pending = request;
     button.setAttribute('aria-busy', 'true');
-    status.textContent = 'Buscando fotos no Wikimedia Commons…';
+    const normalized = value => value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
+    const searchTerm = normalized(term);
+    const examples = ownImages.filter(product =>
+      product.url && normalized(product.title).includes(searchTerm)
+    ).slice(0, 4);
+    gallery.append(...examples.map(displayResult));
+    status.textContent = 'Buscando fotos…';
     const timeout = setTimeout(() => request.abort(), 12000);
     try {
       const results = await findProductImages(term, request.signal);
       if (pending !== request || !details.isConnected) return;
       gallery.append(...results.map(displayResult));
-      status.textContent = results.length
-        ? 'Escolha uma foto. O crédito da imagem será incluído na vitrine.'
+      status.textContent = results.length || examples.length
+        ? 'Escolha uma foto para o produto.'
         : 'Nenhuma foto disponível. Tente um nome mais genérico, como “maçã” ou “frango”.';
     } catch {
       if (pending === request && details.isConnected) {
-        status.textContent = 'A busca está indisponível agora. Tente novamente ou envie uma foto.';
+        status.textContent = examples.length
+          ? 'Escolha uma das fotos disponíveis ou envie uma nova.'
+          : 'A busca está indisponível agora. Tente novamente ou envie uma foto.';
       }
     } finally {
       clearTimeout(timeout);
