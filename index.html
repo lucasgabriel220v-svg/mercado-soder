@@ -62,6 +62,7 @@ footer{background:#173f32;color:#f7f4e9;padding:28px 24px}.footer-inner{max-widt
 .editor legend{padding:0 6px;font-weight:700}
 .editor-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:14px}
 .editor [role="status"]{margin-bottom:0}
+.editor #editor-access-list{padding:0;list-style:none}.editor #editor-access-list li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid #ece9df;overflow-wrap:anywhere}.editor #access-form{margin-bottom:24px}.editor #editor-email{max-width:420px}
 .editor-preview{width:72px;height:56px;object-fit:cover;border-radius:6px}
 .editor button:disabled{opacity:.65;cursor:wait}
 </style>
@@ -69,8 +70,23 @@ footer{background:#173f32;color:#f7f4e9;padding:28px 24px}.footer-inner{max-widt
 <body>
 <div class="app">
 <div class="topline" data-copy="topline">Mercado Soder · Menino Deus · Ofertas especiais</div>
-<header><div class="header"><div class="brand"><div class="mark">S</div><div><div class="brand-name" data-copy="brand">Soder</div><div class="brand-sub" data-copy="location">Mercado · Menino Deus</div></div></div><div class="header-note" data-copy="headerNote">Confira as ofertas e economize nas compras da semana.</div><div class="account"><button type="button" id="google-sign-in" hidden>Entrar com Google</button><button type="button" class="primary" id="edit-storefront" hidden>Editar site</button><button type="button" id="sign-out" hidden>Sair</button><span class="account-status" id="account-status" role="status"></span></div></div></header>
+<header><div class="header"><div class="brand"><div class="mark" data-copy="mark">S</div><div><div class="brand-name" data-copy="brand">Soder</div><div class="brand-sub" data-copy="location">Mercado · Menino Deus</div></div></div><div class="header-note" data-copy="headerNote">Confira as ofertas e economize nas compras da semana.</div><div class="account"><button type="button" id="google-sign-in" hidden>Entrar com Google</button><button type="button" class="primary" id="edit-storefront" hidden>Editar site</button><button type="button" id="manage-access" hidden>Permissões</button><button type="button" id="sign-out" hidden>Sair</button><span class="account-status" id="account-status" role="status"></span></div></div></header>
 <main>
+<section id="access-panel" class="editor" aria-labelledby="access-title" hidden>
+  <h2 id="access-title">Permissões da vitrine</h2>
+  <form id="access-form">
+    <label>E-mail da conta Google
+      <input type="email" id="editor-email" required maxlength="254" placeholder="nome@exemplo.com">
+    </label>
+    <div class="editor-actions">
+      <button type="submit" id="grant-access" class="primary">Conceder acesso de edição</button>
+      <button type="button" id="close-access">Fechar</button>
+    </div>
+  </form>
+  <h3>Editores autorizados</h3>
+  <ul id="editor-access-list"></ul>
+  <p id="access-status" role="status"></p>
+</section>
 <section id="storefront-editor" class="editor" aria-labelledby="editor-title" hidden>
   <h2 id="editor-title">Editar Mercado Soder</h2>
   <form id="editor-form">
@@ -90,7 +106,7 @@ footer{background:#173f32;color:#f7f4e9;padding:28px 24px}.footer-inner{max-widt
 <div class="categories" id="category-list"><button class="category active" data-category="Todos">Todas as ofertas</button><button class="category" data-category="Carnes">Carnes</button><button class="category" data-category="Aves">Aves</button><button class="category" data-category="Embutidos">Embutidos</button><button class="category" data-category="Limpeza">Limpeza</button></div>
 <section><div class="section-title"><div><h2 data-copy="sectionTitle">Ofertas do fim de semana</h2><p data-copy="sectionText">Confira os produtos e preços do nosso cartaz promocional.</p></div><span class="count" id="count"></span></div><div class="products" id="products"></div></section>
 </main>
-<footer><div class="footer-inner"><div class="brand"><div class="mark">S</div><div><div class="brand-name" data-copy="brand">Soder</div><div class="brand-sub" data-copy="location">Mercado · Menino Deus</div></div></div><p data-copy="footerNote">Preços válidos de 11 a 13/12/2026, conforme disponibilidade.<br>Consulte a loja para confirmar estoque e condições.</p></div></footer>
+<footer><div class="footer-inner"><div class="brand"><div class="mark" data-copy="mark">S</div><div><div class="brand-name" data-copy="brand">Soder</div><div class="brand-sub" data-copy="location">Mercado · Menino Deus</div></div></div><p data-copy="footerNote">Preços válidos de 11 a 13/12/2026, conforme disponibilidade.<br>Consulte a loja para confirmar estoque e condições.</p></div></footer>
 </div>
 <script>
 const initialProducts = [
@@ -103,6 +119,10 @@ const initialProducts = [
 ];
 
 const initialCopy = {
+  "mark": "S",
+  "pageTitle": "Mercado Soder | Ofertas em Menino Deus",
+  "offerBadge": "Oferta",
+  "searchPlaceholder": "Buscar uma oferta ou produto...",
   "topline": "Mercado Soder · Menino Deus · Ofertas especiais",
   "brand": "Soder",
   "location": "Mercado · Menino Deus",
@@ -184,7 +204,7 @@ function renderProducts() {
       image.loading = 'lazy';
       photo.append(image);
     }
-    photo.append(element('span', 'tag', 'Oferta'));
+    if (current.copy.offerBadge) photo.append(element('span', 'tag', current.copy.offerBadge));
     const info = element('div', 'info');
     const price = element('div', 'price-line');
     price.append(element('span', 'price', money.format(product.price)), element('span', 'unit', '/ ' + product.unit));
@@ -205,6 +225,10 @@ function renderProducts() {
 
 window.soderStorefront = {
   fields: {
+  "mark": "Letra ou sigla da marca",
+  "pageTitle": "Título na aba do navegador",
+  "offerBadge": "Selo dos cartões",
+  "searchPlaceholder": "Texto do campo de busca",
   "topline": "Faixa superior",
   "brand": "Nome curto",
   "location": "Identificação da loja",
@@ -223,6 +247,8 @@ window.soderStorefront = {
   safeImage,
   display(content) {
     current = content;
+    document.title = content.copy.pageTitle;
+    search.placeholder = content.copy.searchPlaceholder;
     for (const item of document.querySelectorAll('[data-copy]')) {
       item.textContent = content.copy[item.dataset.copy];
     }
@@ -235,6 +261,6 @@ search.addEventListener('input', renderProducts);
 sort.addEventListener('change', renderProducts);
 window.soderStorefront.display(current);
 </script>
-<script type="module" src="./storefront-admin.js"></script>
+<script type="module" src="./storefront-admin.js?v=2"></script>
 </body>
 </html>
