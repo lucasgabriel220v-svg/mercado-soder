@@ -38,15 +38,15 @@ export function previousMonths(month) {
     new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth() - index, 1)).toISOString().slice(0, 7));
 }
 
-async function requireEditor(request, database) {
+export async function requireEditor(request, database) {
   const { uid, token } = request.auth ?? {};
   if (!uid || token?.firebase?.sign_in_provider !== 'google.com' || token.email_verified !== true) {
-    throw new HttpsError('unauthenticated', 'Entre com Google para ver as métricas.');
+    throw new HttpsError('unauthenticated', 'Entre com Google para continuar.');
   }
   if (uid === ownerUid.value()) return;
   const email = token.email?.trim().toLowerCase();
   if (!email || email.includes('/') || (await database.doc('editors/' + email).get()).data()?.active !== true) {
-    throw new HttpsError('permission-denied', 'Apenas editores podem ver as métricas.');
+    throw new HttpsError('permission-denied', 'Este recurso está disponível para editores.');
   }
 }
 
