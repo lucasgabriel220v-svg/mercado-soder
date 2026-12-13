@@ -462,7 +462,7 @@ importButton.addEventListener('click', async () => {
   importButton.disabled = true;
   try {
     if (!posterImport) {
-      const { setupPosterImport } = await import('./poster-import.js?v=1');
+      const { setupPosterImport } = await import('./poster-import.js?v=2');
       posterImport = setupPosterImport(byId('poster-dialog'), (offers, period) => {
         if (!authorized || publishing || editor.hidden) return 'Abra o editor novamente para importar.';
         if (productList.children.length + offers.length > maximumProducts) {

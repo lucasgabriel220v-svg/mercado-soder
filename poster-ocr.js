@@ -36,7 +36,8 @@ async function* posterPages(file, signal) {
   if (file.type !== 'application/pdf') {
     const source = await createImageBitmap(file);
     try {
-      const scale = Math.min(1, maxSide / Math.max(source.width, source.height));
+      const longest = Math.max(source.width, source.height);
+      const scale = Math.min(2, (longest < 1500 ? 1500 : Math.min(longest, maxSide)) / longest);
       const canvas = makeCanvas(source.width * scale, source.height * scale);
       const context = canvas.getContext('2d');
       context.fillStyle = '#fff';
@@ -93,7 +94,8 @@ function readLines(blocks, pageWidth) {
           if (!group.length) return;
           lines.push({
             text: group.map(word => word.text).join(' '),
-            box: bounds(group.map(word => word.bbox))
+            box: bounds(group.map(word => word.bbox)),
+            words: group
           });
           group = [];
         }
@@ -112,8 +114,8 @@ function readLines(blocks, pageWidth) {
 }
 
 function readPrice(text) {
-  const decimal = /(?:R\s*[$S]\s*)?(?<![\d/])((?:\d{1,3}(?:\.\d{3})+|\d{1,5}))\s*[,\.]\s*(\d{2})(?![\d/])/giu;
-  const spaced = /R\s*[$S]\s*(\d{1,5})\s+(\d{2})(?!\d)/iu;
+  const decimal = /(?:R\s*[$S§]\s*)?(?<![\d/])((?:\d{1,3}(?:\.\d{3})+|\d{1,5}))\s*[,\.]\s*(\d{2})(?![\d/])/giu;
+  const spaced = /R\s*[$S§]\s*(\d{1,5})\s+(\d{2})(?!\d)/iu;
   const matches = [...text.matchAll(decimal)];
   const match = matches.length === 1 ? matches[0] : !matches.length ? spaced.exec(text) : null;
   if (!match) return null;
@@ -126,22 +128,49 @@ function readPrice(text) {
   };
 }
 
+function readRaisedCents(line) {
+  const index = line.words?.findIndex((word, index) => {
+    const next = line.words[index + 1];
+    return next && /^\d{1,5}$/.test(word.text) && /^\d{2}$/.test(next.text)
+      && height(next.bbox) < height(word.bbox) * .79
+      && next.bbox.y1 < word.bbox.y1 - height(word.bbox) * .12;
+  });
+  if (index === undefined || index < 0) return '';
+  const words = line.words.map(word => word.text);
+  words.splice(index, 2, words[index] + ',' + words[index + 1]);
+  return words.join(' ');
+}
+
 function mergeSplitPrices(lines, pageWidth) {
   const combined = [];
   const consumed = new Set();
   for (const line of lines) {
-    const whole = /^\s*(?:R\s*[$S]\s*(\d{1,5})\s*[,\.]?|(\d{1,5})\s*,)\s*$/iu.exec(line.text);
-    if (!whole || consumed.has(line)) continue;
-    const cents = lines.find(candidate => candidate !== line && !consumed.has(candidate)
+    if (consumed.has(line)) continue;
+    const raisedPrice = !readPrice(line.text) && readRaisedCents(line);
+    if (raisedPrice) {
+      combined.push({ ...line, text: raisedPrice });
+      consumed.add(line);
+      continue;
+    }
+    const whole = /^\s*(R\s*[$S§]\s*)?(\d{1,5})\s*([,\.]?)\s*$/iu.exec(line.text);
+    if (!whole) continue;
+    const hasCurrency = Boolean(whole[1] || whole[3]) || lines.some(marker =>
+      /^R\s*[$S§]$/iu.test(marker.text) && marker.box.x1 <= line.box.x0
+      && line.box.x0 - marker.box.x1 <= height(line.box)
+      && Math.abs(centerY(marker.box) - centerY(line.box)) <= height(line.box));
+    const cents = lines.filter(candidate => candidate !== line && !consumed.has(candidate)
       && /^\d{2}(?:\s*\/?\s*(?:kg|l))?$/iu.test(candidate.text)
       && candidate.box.x0 >= line.box.x1 - width(line.box) * .15
       && candidate.box.x0 <= line.box.x1 + Math.max(pageWidth * .045, height(line.box))
       && Math.abs(centerY(candidate.box) - centerY(line.box)) <= Math.max(height(candidate.box), height(line.box))
-      && height(candidate.box) <= height(line.box) * 1.1);
+      && (hasCurrency ? height(candidate.box) <= height(line.box) * 1.1
+        : height(candidate.box) < height(line.box) * .79
+          && candidate.box.y1 < line.box.y1 - height(line.box) * .12))
+      .sort((a, b) => a.box.x0 - b.box.x0)[0];
     if (!cents) continue;
     consumed.add(line);
     consumed.add(cents);
-    combined.push({ text: 'R$ ' + (whole[1] || whole[2]) + ',' + cents.text, box: bounds([line.box, cents.box]) });
+    combined.push({ text: 'R$ ' + whole[2] + ',' + cents.text, box: bounds([line.box, cents.box]) });
   }
   return [...lines.filter(line => !consumed.has(line)), ...combined];
 }
@@ -150,6 +179,7 @@ function productLabel(value) {
   const text = value.replace(/^[\s|•:–—*_-]+|[\s|•:–—*_-]+$/gu, '').trim();
   const folded = foldText(text);
   if (text.length > 100 || (text.match(/\p{L}/gu) || []).length < 3) return '';
+  if (text.length <= 4 && /\p{Ll}\p{Lu}/u.test(text)) return '';
   if (/^(?:r\$|de |por |a partir|valid|ofertas?\b|promoc|super ofertas?|mercado soder|\d{1,2}\s*[/-]\s*\d|precos?\b|enquanto|somente|consulte|sujeito|todos os produtos|cada|quilo|unidade\b)/iu.test(folded)) return '';
   return text;
 }
@@ -213,12 +243,14 @@ export function extractOffers(blocks, pageWidth, pageHeight) {
     const cellRight = (Math.min(right, 2 * pageWidth - center) + center) / 2;
     const previous = prices.filter(other => !sameRow.includes(other) && other.box.y1 <= priceBox.y0
       && centerX(other.box) >= cellLeft && centerX(other.box) <= cellRight).at(-1);
-    const top = previous?.box.y1 ?? Math.max(0, priceBox.y0 - pageHeight * .52);
+    const top = previous?.box.y1 ?? Math.max(0, priceBox.y0 - pageHeight * .60);
     const bottom = Math.min(pageHeight, priceBox.y1 + pageHeight * .052);
     const candidates = labels.filter(label => !claimed.has(label) && label.box.y0 >= top
       && label.box.y1 <= bottom && centerX(label.box) >= cellLeft && centerX(label.box) <= cellRight);
     const distance = label => Math.abs(label.box.y1 - priceBox.y0)
-      + Math.abs(centerX(label.box) - center) * .58 + (label.box.y0 > priceBox.y0 ? pageHeight * .045 : 0);
+      + Math.abs(centerX(label.box) - center) * .58
+      + (label.box.y0 > priceBox.y0 ? pageHeight * .045 : 0)
+      + (categoryFor(label.name) === 'Geral' ? pageHeight * .38 : 0);
     const label = anchor.name ? { name: anchor.name, box: anchor.line.box }
       : candidates.sort((a, b) => distance(a) - distance(b))[0];
     if (label) claimed.add(label);
@@ -331,6 +363,125 @@ async function readMarginPeriod(worker, canvas, signal) {
   return null;
 }
 
+function boostContrast(canvas) {
+  const output = makeCanvas(canvas.width, canvas.height);
+  const context = output.getContext('2d', { willReadFrequently: true });
+  context.drawImage(canvas, 0, 0);
+  const image = context.getImageData(0, 0, output.width, output.height);
+  const histogram = new Uint32Array(256);
+  const { data } = image;
+  for (let i = 0; i < data.length; i += 4) {
+    const light = (77 * data[i] + 150 * data[i + 1] + 29 * data[i + 2]) >> 8;
+    data[i] = light;
+    histogram[light] += 1;
+  }
+  const limit = output.width * output.height * .05;
+  let low = 0;
+  let high = 255;
+  for (let count = histogram[low]; count < limit && low < 254; count += histogram[++low]) {}
+  for (let count = histogram[high]; count < limit && high > 1; count += histogram[--high]) {}
+  const span = Math.max(32, high - low);
+  for (let i = 0; i < data.length; i += 4) {
+    data[i] = data[i + 1] = data[i + 2] = (data[i] - low) * 255 / span;
+  }
+  context.putImageData(image, 0, 0);
+  return output;
+}
+
+async function recoverPrintedPrices(worker, canvas, blocks, signal, psm) {
+  const lines = readLines(blocks, canvas.width);
+  const fragments = lines.flatMap(line => {
+    const cents = /^(\d{2})(?:\s*\/?\s*(kg|l|un\.?))?$/iu.exec(line.text);
+    if (!cents) return [];
+    const box = line.box;
+    const unit = cents[2] || lines.find(candidate => /^(?:kg|l|un\.?)$/iu.test(candidate.text)
+      && candidate.box.y0 >= box.y0 && candidate.box.y0 - box.y1 < height(box) * 1.4
+      && Math.abs(centerX(candidate.box) - centerX(box)) < width(box))?.text;
+    return unit ? [{ cents: cents[1], unit, box }] : [];
+  }).slice(0, 12);
+  if (!fragments.length) return [];
+  await worker.setParameters({ tessedit_pageseg_mode: psm.SINGLE_WORD, tessedit_char_whitelist: '0123456789' });
+  const recovered = [];
+  try {
+    for (const { box, cents, unit } of fragments) {
+      signal.throwIfAborted();
+      const x0 = Math.max(0, box.x0 - width(box) * 2);
+      const x1 = Math.max(x0 + 1, box.x0 - 2);
+      const y0 = Math.max(0, box.y0 - height(box) * .55);
+      const y1 = Math.min(canvas.height, box.y1 + height(box) * 1.8);
+      const scale = Math.min(2, 440 / Math.max(x1 - x0, y1 - y0));
+      const section = makeCanvas((x1 - x0) * scale, (y1 - y0) * scale);
+      section.getContext('2d').drawImage(canvas, x0, y0, x1 - x0, y1 - y0, 0, 0, section.width, section.height);
+      const { data } = await recognize(worker, section, signal, { text: true });
+      const whole = data.text.trim();
+      if (/^\d{1,4}$/.test(whole) && data.confidence >= 55) {
+        recovered.push({ words: [{ text: 'R$ ' + whole + ',' + cents + ' /' + unit, bbox: { x0, y0: box.y0, x1: box.x1, y1: box.y1 } }] });
+      }
+    }
+  } finally {
+    if (!signal.aborted) await worker.setParameters({ tessedit_char_whitelist: '' });
+  }
+  if (!recovered.length) return [];
+  const offers = extractOffers([...blocks, { paragraphs: [{ lines: recovered }] }], canvas.width, canvas.height);
+  return offers.filter(offer => offer.name);
+}
+
+function recoverProductNames(blocks, canvas) {
+  const lines = readLines(blocks, canvas.width);
+  const names = lines.flatMap(line => {
+    const name = productLabel(line.text);
+    const category = categoryFor(name);
+    return name && category !== 'Geral' ? [{ name, category, box: line.box }] : [];
+  });
+  return names.filter((item, index) =>
+    names.findIndex(other => foldText(other.name) === foldText(item.name)) === index
+  ).slice(0, 24).map(item => {
+    const center = centerX(item.box);
+    const row = names.filter(other => other !== item && Math.abs(centerY(other.box) - centerY(item.box))
+      < Math.max(height(item.box), height(other.box)));
+    const left = Math.max(-center, ...row.map(other => centerX(other.box)).filter(x => x < center));
+    const right = Math.min(2 * canvas.width - center, ...row.map(other => centerX(other.box)).filter(x => x > center));
+    const x0 = (center + left) / 2 + canvas.width * .015;
+    const x1 = (center + right) / 2 - canvas.width * .015;
+    const neighboring = names.filter(other => centerX(other.box) >= x0 && centerX(other.box) <= x1);
+    const next = Math.min(canvas.height, ...neighboring.filter(other => other.box.y0 > item.box.y1).map(other => other.box.y0));
+    const previous = Math.max(0, ...neighboring.filter(other => other.box.y1 < item.box.y0).map(other => other.box.y1));
+    const margin = canvas.height * .31;
+    return {
+      name: item.name, category: item.category, price: null, unit: 'unid.',
+      regions: [
+        { x0, x1, y0: item.box.y1 + 4, y1: Math.min(next, item.box.y1 + margin) },
+        { x0, x1, y0: Math.max(previous, item.box.y0 - margin), y1: item.box.y0 - 4 }
+      ],
+      textBoxes: lines.map(line => line.box)
+    };
+  });
+}
+
+async function scanOffers(worker, canvas, signal, psm) {
+  await worker.setParameters({ tessedit_pageseg_mode: psm.SPARSE_TEXT });
+  const original = await recognize(worker, canvas, signal);
+  const first = extractOffers(original.data.blocks, canvas.width, canvas.height);
+  let period = extractPeriod(original.data.text);
+  if (first.length < 3 || !first.some(offer => offer.name)) {
+    signal.throwIfAborted();
+    await worker.setParameters({ tessedit_pageseg_mode: psm.AUTO });
+    const contrasted = await recognize(worker, boostContrast(canvas), signal);
+    period ??= extractPeriod(contrasted.data.text);
+    const retry = extractOffers(contrasted.data.blocks, canvas.width, canvas.height);
+    const score = offers => offers.reduce((total, offer) => total + (offer.name ? 3 : 1), 0);
+    if (score(retry) > score(first)) return { offers: retry, period };
+    if (!first.length) {
+      const recovered = await recoverPrintedPrices(worker, canvas, original.data.blocks ?? [], signal, psm);
+      if (recovered.length) return { offers: recovered, period };
+      const fromOriginal = recoverProductNames(original.data.blocks, canvas);
+      const fromContrast = recoverProductNames(contrasted.data.blocks, canvas);
+      return { offers: fromOriginal.length >= fromContrast.length ? fromOriginal : fromContrast, period };
+    }
+  }
+  return { offers: first, period };
+}
+
 export async function readPoster(file, signal, onProgress) {
   if (!imageTypes.includes(file.type) && file.type !== 'application/pdf') {
     throw new Error('Escolha um cartaz em JPG, PNG, WebP ou PDF.');
@@ -350,7 +501,6 @@ export async function readPoster(file, signal, onProgress) {
   signal.addEventListener('abort', terminate, { once: true });
   try {
     signal.throwIfAborted();
-    await worker.setParameters({ tessedit_pageseg_mode: Tesseract.PSM.SPARSE_TEXT });
     const rows = [];
     const pages = [];
     let period = null;
@@ -358,12 +508,13 @@ export async function readPoster(file, signal, onProgress) {
     for await (const canvas of posterPages(file, signal)) {
       signal.throwIfAborted();
       pages.push(canvas);
-      const { data } = await recognize(worker, canvas, signal);
+      const result = await scanOffers(worker, canvas, signal, Tesseract.PSM);
       signal.throwIfAborted();
-      const foundPeriod = extractPeriod(data.text) ?? await readMarginPeriod(worker, canvas, signal);
+      if (!result.period) await worker.setParameters({ tessedit_pageseg_mode: Tesseract.PSM.SPARSE_TEXT });
+      const foundPeriod = result.period ?? await readMarginPeriod(worker, canvas, signal);
       if (foundPeriod && period && (foundPeriod.start !== period.start || foundPeriod.end !== period.end)) conflictingPeriod = true;
       if (!period && foundPeriod) period = foundPeriod;
-      for (const row of extractOffers(data.blocks, canvas.width, canvas.height)) {
+      for (const row of result.offers) {
         const crop = row.regions.map(region => contentCrop(canvas, region, row.textBoxes)).filter(Boolean)
           .sort((a, b) => b.score - a.score)[0]?.crop;
         const image = crop ? cropPhoto(canvas, crop) : '';

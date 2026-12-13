@@ -169,6 +169,7 @@ body:has(.poster-dialog[open]){overflow:hidden}
   <label>Arquivo do cartaz
     <input type="file" id="poster-file" accept="image/jpeg,image/png,image/webp,application/pdf" autofocus>
   </label>
+  <button type="button" id="poster-retry" hidden>Ler cartaz novamente</button>
   <p id="poster-status" role="status"></p>
   <label id="poster-period-label" class="poster-check" hidden>
     <input id="poster-period" type="checkbox">
@@ -186,7 +187,7 @@ body:has(.poster-dialog[open]){overflow:hidden}
   </section>
   <div class="editor-actions">
     <button type="button" id="poster-add" disabled>Adicionar linha</button>
-    <button type="button" id="poster-apply" class="primary" disabled>Confirmar e adicionar ao rascunho</button>
+    <button type="button" id="poster-apply" class="primary" disabled>Adicionar itens selecionados ao rascunho</button>
   </div>
 </dialog>
 <section class="hero"><div><div class="eyebrow" data-copy="eyebrow">Ofertas da semana</div><h1 data-copy="headline">Preço bom é<br>no Mercado Soder.</h1><p data-copy="heroText">Veja as promoções disponíveis, confira os preços e escolha seus produtos favoritos. As ofertas estão organizadas para facilitar sua consulta.</p></div><div class="validity"><span>Promoção válida</span><strong data-copy="validityDays">11 a 13</strong><span data-copy="validityMonth">De dezembro de 2026</span></div></section>
@@ -367,6 +368,6 @@ search.addEventListener('input', renderProducts);
 sort.addEventListener('change', renderProducts);
 window.soderStorefront.display(current);
 </script>
-<script type="module" src="./storefront-admin.js?v=9"></script>
+<script type="module" src="./storefront-admin.js?v=10"></script>
 </body>
 </html>

@@ -1,4 +1,4 @@
-import { cropPhoto, readPoster } from './poster-ocr.js?v=1';
+import { cropPhoto, readPoster } from './poster-ocr.js?v=2';
 
 const controls = ['name', 'price', 'unit', 'category'];
 const labels = {
@@ -26,6 +26,7 @@ export function setupPosterImport(dialog, applyOffers) {
   const part = id => dialog.querySelector('#poster-' + id);
   const close = part('close');
   const file = part('file');
+  const retry = part('retry');
   const list = part('items');
   const status = part('status');
   const checkout = part('apply');
@@ -214,7 +215,7 @@ export function setupPosterImport(dialog, applyOffers) {
     row.fields.name.focus();
   });
 
-  file.addEventListener('change', async () => {
+  async function importSelected() {
     const selected = file.files[0];
     if (!selected) return;
     run?.abort();
@@ -222,13 +223,14 @@ export function setupPosterImport(dialog, applyOffers) {
     const attempt = new AbortController();
     run = attempt;
     file.disabled = true;
+    retry.hidden = true;
     setStatus('Preparando o leitor de cartazes…');
     const timer = setTimeout(() => {
       if (run !== attempt) return;
       run = undefined;
       attempt.abort();
       file.disabled = false;
-      file.value = '';
+      retry.hidden = false;
       setStatus('A leitura demorou demais. Tente um cartaz menor ou uma página por vez.');
     }, 120000);
     try {
@@ -246,9 +248,14 @@ export function setupPosterImport(dialog, applyOffers) {
       result.rows.forEach(addReviewRow);
       updateApply();
       add.disabled = rows.length >= 80;
-      setStatus(rows.length
-        ? rows.length + ' itens encontrados. Confira nomes, preços e recortes e marque os itens que deseja adicionar.'
-        : 'Nenhum preço foi identificado. Você pode adicionar uma linha e recortar a foto no cartaz.');
+      const ready = rows.filter(row => row.active.checked).length;
+      if (ready) {
+        setStatus(ready + ' itens prontos para revisar. Confira os dados e adicione os selecionados de uma vez.');
+      } else if (rows.length) {
+        setStatus('Encontrei produtos, mas faltam dados para adicionar. Complete os campos em branco e marque os itens.');
+      } else {
+        setStatus('Não encontrei produtos legíveis no cartaz. Tente uma versão mais nítida ou adicione uma linha.');
+      }
     } catch (error) {
       if (run === attempt) {
         const message = error.message || '';
@@ -260,16 +267,19 @@ export function setupPosterImport(dialog, applyOffers) {
       if (run === attempt) {
         run = undefined;
         file.disabled = false;
-        file.value = '';
+        retry.hidden = rows.length > 0;
       }
     }
-  });
+  }
+  file.addEventListener('change', importSelected);
+  retry.addEventListener('click', importSelected);
 
   function cleanup() {
     run?.abort();
     run = undefined;
     file.disabled = false;
     file.value = '';
+    retry.hidden = true;
     clearReview();
     setStatus('');
   }
