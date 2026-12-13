@@ -7,6 +7,7 @@ import {
   collection, doc, getDocFromServer, getFirestore, onSnapshot, query, runTransaction, setDoc, where
 } from 'https://www.gstatic.com/firebasejs/13.5.0/firebase-firestore.js';
 import { createImageSearch } from './product-image-search.js?v=4';
+import { createHoursEditor } from './store-hours.mjs?v=1';
 
 const app = initializeApp({
   apiKey: 'AIzaSyCbJmUTWTTEurzWSopTu0Z67pUHfWHvBQI',
@@ -29,6 +30,9 @@ const signOutButton = byId('sign-out');
 const profileButton = byId('profile-toggle');
 const profileDialog = byId('profile-dialog');
 const profileStatus = byId('profile-status');
+const comparePanel = byId('profile-comparison');
+const compareToggle = byId('profile-compare-toggle');
+const compareStatus = byId('profile-comparison-status');
 const editButton = byId('edit-storefront');
 const accountStatus = byId('account-status');
 const editor = byId('storefront-editor');
@@ -49,6 +53,7 @@ const storeName = byId('store-name');
 const storeVisible = byId('store-visible');
 const storeAddress = byId('store-address');
 const storeHours = byId('store-hours');
+const hoursEditor = createHoursEditor(byId('store-weekly'), byId('store-exceptions'), byId('add-store-exception'));
 const productList = byId('editor-products');
 const categoryList = byId('offer-categories');
 const noPromotionDate = byId('promotion-no-date');
@@ -87,6 +92,7 @@ let activeStore = -1;
 let loginAttempt = 0;
 let editorAttempt = 0;
 let publishing = false;
+let comparisonBusy = false;
 const persistence = setPersistence(auth, browserLocalPersistence)
   .catch(() => setPersistence(auth, browserSessionPersistence))
   .then(() => true, () => false);
@@ -191,7 +197,7 @@ function readSnapshot(snapshot) {
     validateStore({ ...store, copy: { ...view.initial.copy, ...store.copy } })
   );
   return {
-    content: packStores(stores),
+    content: { ...packStores(stores), comparisonEnabled: saved.comparisonEnabled !== false },
     revision
   };
 }
@@ -458,6 +464,8 @@ function storeDraft() {
     visible: storeVisible.checked,
     address: storeAddress.value,
     hours: storeHours.value,
+    schedule: hoursEditor.draft(),
+    hoursOpen: byId('store-weekly').parentElement.open,
     noDate: noPromotionDate.checked,
     start: promotionStart.value,
     end: promotionEnd.value,
@@ -489,6 +497,8 @@ function selectStore(index) {
   storeVisible.checked = fields?.visible ?? content.visible;
   storeAddress.value = fields?.address ?? content.address ?? '';
   storeHours.value = fields?.hours ?? content.hours ?? '';
+  hoursEditor.load(fields?.schedule ?? content.schedule);
+  byId('store-weekly').parentElement.open = fields?.hoursOpen ?? false;
   noPromotionDate.checked = fields?.noDate ?? (!period && !hasLegacyValidity(content));
   promotionStart.value = fields?.start ?? period?.start ?? '';
   promotionEnd.value = fields?.end ?? period?.end ?? '';
@@ -526,6 +536,13 @@ function readStoreDraft() {
   const period = readPeriod();
   if (noPromotionDate.checked) copy = clearPromotionCopy(copy);
   else if (period) copy = updatePromotionCopy(copy, period.start, period.end);
+  let schedule;
+  try {
+    schedule = hoursEditor.read();
+  } catch (error) {
+    byId('store-weekly').parentElement.open = true;
+    throw error;
+  }
   const products = [...productList.children].map(card => card.readOffer());
   return validateStore({
     storeId: drafts[activeStore].content.storeId,
@@ -535,7 +552,8 @@ function readStoreDraft() {
     hours: storeHours.value.trim(),
     copy,
     products,
-    ...(period && { period })
+    ...(period && { period }),
+    ...(schedule && { schedule })
   });
 }
 
@@ -583,6 +601,7 @@ function setPublishing(value) {
   syncPromotionDates();
   saveButton.textContent = value ? 'Salvando…' : 'Salvar e publicar';
   signOutButton.disabled = value;
+  compareToggle.disabled = value || comparisonBusy;
   editButton.disabled = value;
 }
 
@@ -593,7 +612,7 @@ form.addEventListener('invalid', event => {
 
 form.addEventListener('submit', async event => {
   event.preventDefault();
-  if (!authorized || publishing || !form.reportValidity()) return;
+  if (!authorized || publishing || comparisonBusy || !form.reportValidity()) return;
   const attempt = editorAttempt;
   const revision = draftRevision;
   const selected = activeStore;
@@ -608,7 +627,7 @@ form.addEventListener('submit', async event => {
       stores.push(readStoreDraft());
     }
     selectStore(selected);
-    const content = packStores(stores);
+    const content = { ...packStores(stores), comparisonEnabled: view.comparisonEnabled !== false };
     const payload = JSON.stringify(content);
     if (new TextEncoder().encode(payload).length > contentLimit) {
       throw new Error('As fotos ultrapassaram o limite da vitrine. Remova algumas ou use links HTTPS.');
@@ -715,15 +734,49 @@ signOutButton.addEventListener('click', async () => {
 profileButton.addEventListener('click', () => {
   if (!auth.currentUser || profileDialog.open) return;
   profileStatus.textContent = '';
+  compareStatus.textContent = '';
   profileDialog.showModal();
 });
 byId('profile-close').addEventListener('click', () => profileDialog.close());
+
+compareToggle.addEventListener('change', async () => {
+  const enabled = compareToggle.checked;
+  if (!authorized || publishing || comparisonBusy) {
+    compareToggle.checked = view.comparisonEnabled !== false;
+    return;
+  }
+  comparisonBusy = compareToggle.disabled = saveButton.disabled = true;
+  compareStatus.textContent = 'Salvando…';
+  try {
+    const { before, revision, published } = await runTransaction(database, async transaction => {
+      const snapshot = await transaction.get(storefront);
+      const { content, revision: before } = readSnapshot(snapshot);
+      // Keep the live document intact apart from the profile setting.
+      const raw = snapshot.exists() ? JSON.parse(snapshot.data().content) : content;
+      const published = { ...raw, comparisonEnabled: enabled };
+      const payload = JSON.stringify(published);
+      if (new TextEncoder().encode(payload).length > contentLimit) throw new Error('content-too-large');
+      transaction.set(storefront, { content: payload, revision: before + 1 });
+      return { before, revision: before + 1, published };
+    });
+    if (!editor.hidden && draftRevision === before) draftRevision = revision;
+    view.display(published);
+    compareStatus.textContent = enabled ? 'Comparação ativada.' : 'Comparação desativada.';
+  } catch {
+    compareToggle.checked = view.comparisonEnabled !== false;
+    compareStatus.textContent = 'Não foi possível salvar a configuração.';
+  } finally {
+    comparisonBusy = false;
+    compareToggle.disabled = saveButton.disabled = publishing;
+  }
+});
 
 function displayEditorAccess(canEdit) {
   authorized = canEdit;
   view.analyticsCanRead = canEdit;
   window.dispatchEvent(new Event('soder-editor-access'));
   editButton.hidden = !canEdit;
+  comparePanel.hidden = !canEdit;
   if (!canEdit) closeEditor();
   accountStatus.textContent = auth.currentUser && !canEdit ? 'Acesso de visualização.' : '';
 }

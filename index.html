@@ -107,6 +107,18 @@ footer{background:#173f32;color:#f7f4e9;padding:28px 24px}.footer-inner{max-widt
 .store-visit p{margin:4px 0;font-size:13px;white-space:pre-line;overflow-wrap:anywhere}
 .store-visit a,.offer-share{color:#173f32;font-size:13px;font-weight:700;text-underline-offset:3px}
 .store-visit a{display:inline-block;padding:8px 0}
+.store-visit summary,.offer-comparison summary{cursor:pointer;font-weight:700}
+.store-hour-status{font-weight:700}
+.store-tab-status{display:block;font-size:11px;margin-top:2px;font-weight:500}
+.store-visit ul,.offer-comparison ul{padding-inline-start:20px;margin:8px 0}
+.store-visit li,.offer-comparison li{margin:5px 0;overflow-wrap:anywhere}
+.offer-comparison{margin-top:18px;padding-top:12px;border-top:1px solid currentColor}
+.offer-comparison a{color:inherit;text-underline-offset:3px}
+.hours-editor{margin-top:10px}
+.hours-editor > summary{cursor:pointer;font-weight:700}
+.hours-editor fieldset{margin-top:8px;min-width:0}
+.hours-editor .hours-exception{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(125px,100%),1fr));gap:8px;align-items:end}
+.profile-comparison{margin:14px 0;text-align:left}
 .offer-share{display:inline-flex;align-items:center;min-height:44px;margin-top:6px;padding:4px 0;overflow-wrap:anywhere}
 .product{position:relative}
 .offer-open{padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left}
@@ -321,6 +333,15 @@ body:has(.product-image-search[open]){overflow:hidden}
         <label>Endereço completo <textarea id="store-address" maxlength="240" placeholder="Rua, número, bairro e cidade"></textarea></label>
         <label>Horários de atendimento <textarea id="store-hours" maxlength="350" placeholder="Ex.: Seg. a sáb., 8h às 20h"></textarea></label>
       </div>
+      <details class="hours-editor">
+        <summary>Aberto agora e horários especiais</summary>
+        <p class="editor-help">Informe abertura e fechamento no horário de Porto Alegre. Na semana, deixe vazios os dias fechados. Se a loja fecha depois da meia-noite, informe o horário do dia seguinte.</p>
+        <div id="store-weekly" class="editor-grid"></div>
+        <h3>Feriados e outras datas especiais</h3>
+        <p class="editor-help">Para indicar que a loja fecha em uma data, preencha só a data.</p>
+        <div id="store-exceptions"></div>
+        <button type="button" id="add-store-exception">Adicionar horário especial</button>
+      </details>
     </fieldset>
     <fieldset>
       <legend>Validade das ofertas desta loja</legend>
@@ -359,7 +380,14 @@ body:has(.product-image-search[open]){overflow:hidden}
 <section id="store-visit" class="store-visit" aria-label="Endereço e horários da loja" hidden>
   <div>
     <p id="store-visit-address" hidden></p>
+    <p id="store-visit-status" class="store-hour-status" hidden></p>
     <p id="store-visit-hours" hidden></p>
+    <details id="store-visit-schedule" hidden>
+      <summary>Horários da loja</summary>
+      <ul id="store-visit-regular" aria-label="Horários semanais"></ul>
+      <p id="store-visit-special-title" hidden><strong>Horários especiais</strong></p>
+      <ul id="store-visit-special" aria-label="Horários especiais"></ul>
+    </details>
   </div>
   <a id="store-directions" target="_blank" rel="noopener noreferrer" hidden>Como chegar</a>
 </section>
@@ -384,6 +412,10 @@ body:has(.product-image-search[open]){overflow:hidden}
       <p id="product-screen-price" class="price"></p>
       <p id="product-screen-description"></p>
       <p id="product-screen-validity" class="note"></p>
+      <details id="offer-comparison" class="offer-comparison" hidden>
+        <summary>Comparar preços entre lojas</summary>
+        <ul id="offer-comparison-results"></ul>
+      </details>
       <a id="product-screen-share" class="offer-share" target="_blank" rel="noopener noreferrer">Compartilhar no WhatsApp</a>
     </div>
   </div>
@@ -398,6 +430,10 @@ body:has(.product-image-search[open]){overflow:hidden}
     <a id="site-url-whatsapp" target="_blank" rel="noopener noreferrer">Enviar link pelo WhatsApp</a>
   </div>
   <p id="site-share-status" class="editor-help" role="status"></p>
+  <div id="profile-comparison" class="profile-comparison" hidden>
+    <label class="featured-choice"><input id="profile-compare-toggle" type="checkbox"> Ativar comparação de preços no site</label>
+    <p id="profile-comparison-status" class="editor-help" role="status"></p>
+  </div>
   <details id="profile-metrics" class="profile-metrics" hidden>
     <summary>Métricas do site</summary>
     <p id="metrics-status" class="editor-help" role="status"></p>
@@ -431,7 +467,10 @@ body:has(.product-image-search[open]){overflow:hidden}
   </div>
   <p id="profile-status" role="status"></p>
 </dialog>
-<script>
+<script type="module">
+import { businessHours, describeHours, hoursLines } from './store-hours.mjs?v=1';
+import { compareOffer } from './offer-comparison.mjs?v=1';
+
 const initialProducts = [
  {"id":1,"name":"Paleta suína","category":"Carnes","desc":"Preço por quilo","price":9.99,"unit":"kg","tag":"Oferta do fim de semana","img":"./images/paleta-suina.webp"},
  {"id":2,"name":"Chuleta suína","category":"Carnes","desc":"Preço por quilo","price":15.99,"unit":"kg","tag":"Oferta do fim de semana","img":"./images/chuleta-suina.webp"},
@@ -465,6 +504,9 @@ const defaultStoreNames = ['Menino Deus', 'Loja 2', 'Loja 3'];
 let current = initialContent;
 let selectedStore = 0;
 let selectedCategory = '';
+let visibleCatalog = [];
+const tabHours = new Map();
+let visitDate;
 const search = document.getElementById('search');
 const sort = document.getElementById('sort');
 const categories = document.getElementById('category-list');
@@ -476,6 +518,13 @@ const storesStatus = document.getElementById('stores-status');
 const storeVisit = document.getElementById('store-visit');
 const visitAddress = document.getElementById('store-visit-address');
 const visitHours = document.getElementById('store-visit-hours');
+const visitStatus = document.getElementById('store-visit-status');
+const visitSchedule = document.getElementById('store-visit-schedule');
+const visitRegular = document.getElementById('store-visit-regular');
+const visitSpecial = document.getElementById('store-visit-special');
+const visitSpecialTitle = document.getElementById('store-visit-special-title');
+const offerComparison = document.getElementById('offer-comparison');
+const offerComparisonResults = document.getElementById('offer-comparison-results');
 const directions = document.getElementById('store-directions');
 const offerLinkStatus = document.getElementById('offer-link-status');
 const incoming = new URLSearchParams(location.search);
@@ -558,6 +607,9 @@ function showProduct(store, product, trigger) {
   const layout = document.getElementById('product-screen-layout');
   const photo = document.getElementById('product-screen-photo');
   const image = displayImage(product);
+  if (displayedOffer?.storeId !== store.storeId || displayedOffer.offerId !== product.offerId) {
+    offerComparison.open = false;
+  }
   displayedOffer = { storeId: store.storeId, offerId: product.offerId };
   if (trigger) offerTrigger = trigger;
   photo.hidden = !image;
@@ -575,10 +627,32 @@ function showProduct(store, product, trigger) {
   validity.textContent = offerValidity(store, product);
   validity.hidden = !validity.textContent;
   document.getElementById('product-screen-share').href = offerShareUrl(store, product);
+  showComparison(store, product);
   if (!productScreen.open) {
     productScreen.scrollTop = 0;
     productScreen.showModal();
   }
+}
+
+function showComparison(store, product) {
+  const rows = window.soderStorefront.comparisonEnabled ? compareOffer(visibleCatalog, store, product) : [];
+  offerComparison.hidden = !rows.length;
+  const best = rows[0]?.price;
+  offerComparisonResults.replaceChildren(...rows.map(row => {
+    const item = element('li');
+    const title = row.store.storeName + ' · ' + row.offer.name;
+    const price = money.format(row.offer.price) + ' / ' + row.offer.unit;
+    const unitPrice = row.unit === row.offer.unit || row.unit === 'unid.' ? '' : ' (' + money.format(row.price) + ' / ' + row.unit + ')';
+    if (row.current) {
+      item.append(element('strong', '', title), ' · ' + price + unitPrice);
+    } else {
+      const link = element('a', '', title);
+      link.href = './ofertas/' + row.store.storeId + '/' + row.offer.offerId + '/';
+      item.append(link, ' · ' + price + unitPrice);
+    }
+    if (Math.abs(row.price - best) < 0.000001) item.append(element('strong', '', ' · Menor preço'));
+    return item;
+  }));
 }
 
 document.getElementById('product-screen-photo').addEventListener('error', event => {
@@ -671,7 +745,7 @@ function createStore(index) {
 }
 
 function listStores(content) {
-  const { branches, storeCount, ...primary } = content;
+  const { branches, storeCount, comparisonEnabled, ...primary } = content;
   const stores = [primary, ...(Array.isArray(branches) ? branches : [])];
   const length = Number.isSafeInteger(storeCount) && storeCount >= 0
     ? Math.min(stores.length, storeCount)
@@ -698,11 +772,39 @@ function showVisit(store) {
   const hours = store.hours?.trim() ?? '';
   visitAddress.hidden = directions.hidden = !address;
   visitHours.hidden = !hours;
-  storeVisit.hidden = !address && !hours;
+  const status = businessHours(store.schedule);
+  visitDate = status.date;
+  const { regular, special } = hoursLines(store.schedule, status.date);
+  visitRegular.replaceChildren(...regular.map(text => element('li', '', text)));
+  visitSpecial.replaceChildren(...special.map(text => element('li', '', text)));
+  visitRegular.hidden = !regular.length;
+  visitSpecialTitle.hidden = visitSpecial.hidden = !special.length;
+  visitSchedule.hidden = !regular.length && !special.length;
+  updateVisitStatus(status);
   visitAddress.textContent = address;
   visitHours.textContent = hours;
   if (address) directions.href = 'https://www.google.com/maps/dir/?' + new URLSearchParams({ api: '1', destination: address });
   else directions.removeAttribute('href');
+}
+
+function updateVisitStatus(status) {
+  visitStatus.textContent = describeHours(status);
+  visitStatus.hidden = !visitStatus.textContent;
+  storeVisit.hidden = visitStatus.hidden && visitAddress.hidden && visitHours.hidden && visitSchedule.hidden;
+}
+
+function updateTabHours(store, target) {
+  const { state } = businessHours(store.schedule);
+  target.textContent = state === 'unknown' ? '' : state === 'open' ? 'Aberto agora' : 'Fechado agora';
+  target.hidden = !target.textContent;
+}
+
+function refreshHours() {
+  if (storeOffers.hidden) return;
+  for (const store of visibleCatalog) updateTabHours(store, tabHours.get(store.storeId));
+  const status = businessHours(current.schedule);
+  if (status.date !== visitDate) showVisit(current);
+  else updateVisitStatus(status);
 }
 
 function showStore(store, index) {
@@ -711,6 +813,7 @@ function showStore(store, index) {
     search.value = '';
   }
   selectedStore = index;
+  visitSchedule.open = current.storeId === store.storeId && visitSchedule.open;
   current = store;
   document.title = store.copy.pageTitle;
   search.placeholder = store.copy.searchPlaceholder;
@@ -761,6 +864,10 @@ window.soderStorefront = {
   },
   display(content) {
     const visible = listStores(content).map((store, index) => ({ store, index })).filter(({ store }) => store.visible);
+    this.comparisonEnabled = content.comparisonEnabled !== false;
+    document.getElementById('profile-compare-toggle').checked = this.comparisonEnabled;
+    visibleCatalog = visible.map(({ store }) => store);
+    tabHours.clear();
     this.publicStores = visible.map(({ store }) => ({ id: store.storeId, name: store.storeName }));
     window.dispatchEvent(new Event('soder-public-stores'));
     storeTabs.replaceChildren();
@@ -775,6 +882,10 @@ window.soderStorefront = {
       ?? visible.find(({ index }) => index === selectedStore) ?? visible[0];
     for (const { store, index } of visible) {
       const button = element('button', 'category', store.storeName);
+      const status = element('span', 'store-tab-status');
+      tabHours.set(store.storeId, status);
+      updateTabHours(store, status);
+      button.append(status);
       button.type = 'button';
       button.setAttribute('aria-pressed', String(index === active.index));
       button.classList.toggle('active', index === active.index);
@@ -813,9 +924,13 @@ window.soderStorefront = {
 
 search.addEventListener('input', renderProducts);
 sort.addEventListener('change', renderProducts);
+setInterval(refreshHours, 15000);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) refreshHours();
+});
 </script>
 <script type="module" src="./offer-notifications.js?v=3"></script>
-<script type="module" src="./storefront-admin.js?v=22"></script>
+<script type="module" src="./storefront-admin.js?v=23"></script>
 <script type="module" src="./site-share.js?v=1"></script>
 <script type="module" src="./site-analytics.js?v=1"></script>
 </body>
