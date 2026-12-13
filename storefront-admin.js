@@ -40,6 +40,9 @@ const members = collection(database, 'editors');
 const form = byId('editor-form');
 const storeTabs = byId('editor-stores');
 const addStore = byId('add-store');
+const removeStore = byId('remove-store');
+const storeFields = byId('editor-store-fields');
+const noStores = byId('editor-no-stores');
 const storeName = byId('store-name');
 const storeVisible = byId('store-visible');
 const productList = byId('editor-products');
@@ -162,13 +165,18 @@ function readSnapshot(snapshot) {
     throw new Error('A versão do conteúdo publicado é inválida.');
   }
   const saved = JSON.parse(content);
-  const [primary, ...branches] = view.listStores(saved).map(store =>
+  const stores = view.listStores(saved).map(store =>
     validateStore({ ...store, copy: { ...view.initial.copy, ...store.copy } })
   );
   return {
-    content: { ...primary, branches },
+    content: packStores(stores),
     revision
   };
+}
+
+function packStores(stores) {
+  const [primary, ...branches] = stores;
+  return { ...(primary ?? { ...view.createStore(0), visible: false }), branches, storeCount: stores.length };
 }
 
 function labeledField(labelText, key, value, type, limit) {
@@ -365,10 +373,12 @@ function updateStoreTab() {
     + (storeVisible.checked ? '' : ' · oculta');
 }
 
-function buildStoreTab({ content }, index) {
+function buildStoreTab({ content, fields }, index) {
   const button = document.createElement('button');
   button.type = 'button';
-  button.textContent = content.storeName + (content.visible ? '' : ' · oculta');
+  const name = fields?.name ?? content.storeName;
+  const visible = fields?.visible ?? content.visible;
+  button.textContent = (name.trim() || 'Loja ' + (index + 1)) + (visible ? '' : ' · oculta');
   button.addEventListener('click', () => selectStore(index));
   return button;
 }
@@ -387,6 +397,17 @@ function storeDraft() {
 }
 
 function selectStore(index) {
+  storeFields.hidden = addButton.hidden = index < 0;
+  noStores.hidden = index >= 0;
+  storeName.required = index >= 0;
+  if (index < 0) {
+    activeStore = -1;
+    promotionStart.required = promotionEnd.required = false;
+    promotionStart.value = promotionEnd.value = '';
+    copyList.replaceChildren();
+    productList.replaceChildren();
+    return;
+  }
   if (activeStore === index) return;
   storeDraft();
   activeStore = index;
@@ -447,11 +468,11 @@ async function openEditor() {
     activeStore = -1;
     drafts = view.listStores(content).map(store => ({ content: store }));
     storeTabs.replaceChildren(...drafts.map(buildStoreTab));
-    selectStore(0);
+    selectStore(drafts.length ? 0 : -1);
     editor.hidden = false;
     editStatus.textContent = '';
     editor.scrollIntoView({ block: 'start' });
-    promotionStart.focus({ preventScroll: true });
+    (drafts.length ? promotionStart : addStore).focus({ preventScroll: true });
   } catch {
     if (authorized && attempt === editorAttempt) {
       accountStatus.textContent = 'Não foi possível carregar o editor. Tente novamente.';
@@ -503,8 +524,7 @@ form.addEventListener('submit', async event => {
       stores.push(readStoreDraft());
     }
     selectStore(selected);
-    const [primary, ...branches] = stores;
-    const content = { ...primary, branches };
+    const content = packStores(stores);
     const payload = JSON.stringify(content);
     if (new TextEncoder().encode(payload).length > contentLimit) {
       throw new Error('As fotos ultrapassaram o limite da vitrine. Remova algumas ou use links HTTPS.');
@@ -522,7 +542,7 @@ form.addEventListener('submit', async event => {
     view.display(content);
     if (attempt === editorAttempt) {
       for (const [index, store] of stores.entries()) drafts[index].content = store;
-      if (stores[activeStore].period) {
+      if (stores[activeStore]?.period) {
         promotionStart.required = promotionEnd.required = true;
         previousValidity.hidden = true;
       }
@@ -544,14 +564,30 @@ promotionStart.addEventListener('change', () => {
 });
 addButton.addEventListener('click', () => addProduct({}, true));
 addStore.addEventListener('click', () => {
-  if (!authorized || publishing || activeStore < 0) return;
+  if (!authorized || publishing || editor.hidden) return;
   const index = drafts.length;
-  const draft = { content: view.createStore(index) };
+  const names = new Set(drafts.map(({ content, fields }) => (fields?.name ?? content.storeName).trim().toLowerCase()));
+  if (activeStore >= 0) names.add(storeName.value.trim().toLowerCase());
+  let number = index + 1;
+  while (names.has('loja ' + number)) number += 1;
+  const draft = { content: { ...view.createStore(index), storeName: 'Loja ' + number, visible: false } };
   drafts.push(draft);
   storeTabs.append(buildStoreTab(draft, index));
   selectStore(index);
   storeName.focus();
   storeName.select();
+});
+removeStore.addEventListener('click', () => {
+  if (!authorized || publishing || activeStore < 0) return;
+  const name = storeName.value.trim() || 'Loja ' + (activeStore + 1);
+  if (!window.confirm('Remover a aba “' + name + '” e suas ofertas ao publicar? Para só tirá-la da vitrine, desmarque “Mostrar aba na vitrine”.')) return;
+  const removed = activeStore;
+  drafts.splice(removed, 1);
+  activeStore = -1;
+  storeTabs.replaceChildren(...drafts.map(buildStoreTab));
+  selectStore(drafts.length ? Math.min(removed, drafts.length - 1) : -1);
+  (storeTabs.children[activeStore] ?? addStore).focus();
+  editStatus.textContent = 'Aba removida do rascunho. Salve e publique para aplicar a remoção.';
 });
 storeName.addEventListener('input', updateStoreTab);
 storeVisible.addEventListener('change', updateStoreTab);

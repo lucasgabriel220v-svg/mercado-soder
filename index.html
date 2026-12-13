@@ -81,6 +81,7 @@ footer{background:#173f32;color:#f7f4e9;padding:28px 24px}.footer-inner{max-widt
 .store-editor-toolbar{display:flex;align-items:start;gap:8px;flex-wrap:wrap;margin-bottom:16px}
 .store-editor-toolbar .store-tabs{margin:0}
 .editor .store-tabs button[aria-pressed="true"]{background:#173f32;color:#fff}
+.editor .remove-store{color:#97191e;border-color:#97191e}
 .editor .store-visibility{display:flex;align-items:center;gap:8px}
 .editor .store-visibility input{width:16px;height:16px;margin:0;accent-color:#173f32}
 .editor-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:14px}
@@ -131,11 +132,16 @@ body:has(.product-image-search[open]){overflow:hidden}
       <div id="editor-stores" class="store-tabs" role="group" aria-label="Lojas para editar"></div>
       <button type="button" id="add-store">Adicionar aba</button>
     </div>
+    <p id="editor-no-stores" class="editor-help" hidden>Nenhuma aba cadastrada. Use Adicionar aba para criar uma vitrine.</p>
+    <div id="editor-store-fields">
     <fieldset>
       <legend>Aba da loja</legend>
       <div class="editor-grid">
         <label>Nome da aba <input id="store-name" type="text" maxlength="60" required></label>
         <label class="store-visibility"><input id="store-visible" type="checkbox"> Mostrar aba na vitrine</label>
+      </div>
+      <div class="editor-actions">
+        <button type="button" id="remove-store" class="remove-store">Remover aba</button>
       </div>
     </fieldset>
     <fieldset>
@@ -153,6 +159,7 @@ body:has(.product-image-search[open]){overflow:hidden}
     <h3>Produtos e ofertas</h3>
     <datalist id="offer-categories"></datalist>
     <div id="editor-products"></div>
+    </div>
     <div class="editor-publish">
       <div class="editor-actions">
         <button type="button" id="add-offer">Adicionar produto</button>
@@ -338,9 +345,12 @@ function createStore(index) {
 }
 
 function listStores(content) {
-  const { branches, ...primary } = content;
+  const { branches, storeCount, ...primary } = content;
   const stores = [primary, ...(Array.isArray(branches) ? branches : [])];
-  return Array.from({ length: Math.max(stores.length, defaultStoreNames.length) }, (_, index) => {
+  const length = Number.isSafeInteger(storeCount) && storeCount >= 0
+    ? Math.min(stores.length, storeCount)
+    : Math.max(stores.length, defaultStoreNames.length);
+  return Array.from({ length }, (_, index) => {
     const defaults = createStore(index);
     const saved = stores[index];
     return { ...defaults, ...saved, copy: { ...defaults.copy, ...saved?.copy } };
@@ -348,7 +358,7 @@ function listStores(content) {
 }
 
 function showStore(store, index) {
-  if (selectedStore !== index) {
+  if (selectedStore !== index || current.storeName !== store.storeName) {
     selectedCategory = '';
     search.value = '';
   }
@@ -433,6 +443,6 @@ window.soderStorefront = {
 search.addEventListener('input', renderProducts);
 sort.addEventListener('change', renderProducts);
 </script>
-<script type="module" src="./storefront-admin.js?v=13"></script>
+<script type="module" src="./storefront-admin.js?v=14"></script>
 </body>
 </html>
