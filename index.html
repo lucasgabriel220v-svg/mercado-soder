@@ -81,7 +81,10 @@ footer{background:#173f32;color:#f7f4e9;padding:28px 24px}.footer-inner{max-widt
 .store-editor-toolbar{display:flex;align-items:start;gap:8px;flex-wrap:wrap;margin-bottom:16px}
 .store-editor-toolbar .store-tabs{margin:0}
 .editor .store-tabs button[aria-pressed="true"]{background:#173f32;color:#fff}
-.editor .remove-store{color:#97191e;border-color:#97191e}
+.store-editor-tab{display:inline-flex;max-width:100%;align-items:stretch}
+.editor .store-editor-tab .store-editor-tab-select{min-width:0;overflow-wrap:anywhere;border-radius:8px 0 0 8px}
+.editor .store-editor-tab .remove-store{min-width:36px;padding:0 8px;color:#97191e;border-left:0;border-radius:0 8px 8px 0;font-size:20px;line-height:1}
+.editor .store-editor-tab .remove-store:hover{background:#fbe9e7}
 .editor .store-visibility{display:flex;align-items:center;gap:8px}
 .editor .store-visibility input{width:16px;height:16px;margin:0;accent-color:#173f32}
 .editor-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:14px}
@@ -139,9 +142,6 @@ body:has(.product-image-search[open]){overflow:hidden}
       <div class="editor-grid">
         <label>Nome da aba <input id="store-name" type="text" maxlength="60" required></label>
         <label class="store-visibility"><input id="store-visible" type="checkbox"> Mostrar aba na vitrine</label>
-      </div>
-      <div class="editor-actions">
-        <button type="button" id="remove-store" class="remove-store">Remover aba</button>
       </div>
     </fieldset>
     <fieldset>
@@ -443,6 +443,6 @@ window.soderStorefront = {
 search.addEventListener('input', renderProducts);
 sort.addEventListener('change', renderProducts);
 </script>
-<script type="module" src="./storefront-admin.js?v=14"></script>
+<script type="module" src="./storefront-admin.js?v=15"></script>
 </body>
 </html>

@@ -40,7 +40,6 @@ const members = collection(database, 'editors');
 const form = byId('editor-form');
 const storeTabs = byId('editor-stores');
 const addStore = byId('add-store');
-const removeStore = byId('remove-store');
 const storeFields = byId('editor-store-fields');
 const noStores = byId('editor-no-stores');
 const storeName = byId('store-name');
@@ -368,19 +367,34 @@ function storePeriod(store) {
 }
 
 function updateStoreTab() {
-  const button = storeTabs.children[activeStore];
-  button.textContent = (storeName.value.trim() || 'Loja ' + (activeStore + 1))
-    + (storeVisible.checked ? '' : ' · oculta');
+  const name = storeName.value.trim() || 'Loja ' + (activeStore + 1);
+  labelStoreTab(storeTabs.children[activeStore], name, storeVisible.checked);
+}
+
+function labelStoreTab(tab, name, visible) {
+  const [select, remove] = tab.children;
+  select.textContent = name + (visible ? '' : ' · oculta');
+  remove.setAttribute('aria-label', 'Excluir aba ' + name);
+  remove.title = 'Excluir aba ' + name;
 }
 
 function buildStoreTab({ content, fields }, index) {
-  const button = document.createElement('button');
-  button.type = 'button';
+  const tab = document.createElement('div');
+  tab.className = 'store-editor-tab';
+  const select = document.createElement('button');
+  select.type = 'button';
+  select.className = 'store-editor-tab-select';
+  select.addEventListener('click', () => selectStore(index));
+  const remove = document.createElement('button');
+  remove.type = 'button';
+  remove.className = 'remove-store';
+  remove.textContent = '×';
+  remove.addEventListener('click', () => removeStoreTab(index));
+  tab.append(select, remove);
   const name = fields?.name ?? content.storeName;
   const visible = fields?.visible ?? content.visible;
-  button.textContent = (name.trim() || 'Loja ' + (index + 1)) + (visible ? '' : ' · oculta');
-  button.addEventListener('click', () => selectStore(index));
-  return button;
+  labelStoreTab(tab, name.trim() || 'Loja ' + (index + 1), visible);
+  return tab;
 }
 
 function storeDraft() {
@@ -440,8 +454,8 @@ function selectStore(index) {
     option.value = name;
     return option;
   }));
-  for (const [position, button] of [...storeTabs.children].entries()) {
-    button.setAttribute('aria-pressed', String(position === index));
+  for (const [position, tab] of [...storeTabs.children].entries()) {
+    tab.firstElementChild.setAttribute('aria-pressed', String(position === index));
   }
   updateStoreTab();
 }
@@ -577,18 +591,22 @@ addStore.addEventListener('click', () => {
   storeName.focus();
   storeName.select();
 });
-removeStore.addEventListener('click', () => {
-  if (!authorized || publishing || activeStore < 0) return;
-  const name = storeName.value.trim() || 'Loja ' + (activeStore + 1);
+function removeStoreTab(index) {
+  if (!authorized || publishing || editor.hidden) return;
+  const draft = drafts[index];
+  const label = index === activeStore ? storeName.value : draft.fields?.name ?? draft.content.storeName;
+  const name = label.trim() || 'Loja ' + (index + 1);
   if (!window.confirm('Remover a aba “' + name + '” e suas ofertas ao publicar? Para só tirá-la da vitrine, desmarque “Mostrar aba na vitrine”.')) return;
-  const removed = activeStore;
-  drafts.splice(removed, 1);
+  storeDraft();
+  const previous = activeStore;
+  drafts.splice(index, 1);
   activeStore = -1;
   storeTabs.replaceChildren(...drafts.map(buildStoreTab));
-  selectStore(drafts.length ? Math.min(removed, drafts.length - 1) : -1);
-  (storeTabs.children[activeStore] ?? addStore).focus();
+  const next = previous === index ? Math.min(index, drafts.length - 1) : previous - Number(index < previous);
+  selectStore(next);
+  (storeTabs.children[activeStore]?.firstElementChild ?? addStore).focus();
   editStatus.textContent = 'Aba removida do rascunho. Salve e publique para aplicar a remoção.';
-});
+}
 storeName.addEventListener('input', updateStoreTab);
 storeVisible.addEventListener('change', updateStoreTab);
 closeButton.addEventListener('click', closeEditor);
