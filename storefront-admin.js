@@ -248,7 +248,8 @@ function addProduct(product = {}, focus = false) {
       context.fillRect(0, 0, canvas.width, canvas.height);
       context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
       bitmap.close();
-      image = canvas.toDataURL('image/jpeg', 0.68);
+      image = canvas.toDataURL('image/webp', 0.76);
+      if (!image.startsWith('data:image/webp;')) image = canvas.toDataURL('image/jpeg', 0.68);
       source.input.value = '';
       refreshPreview();
       photoStatus.textContent = 'Foto pronta para salvar.';
@@ -395,6 +396,11 @@ function setPublishing(value) {
   signOutButton.disabled = value;
   editButton.disabled = value;
 }
+
+form.addEventListener('invalid', event => {
+  const section = event.target.closest('details');
+  if (section) section.open = true;
+}, true);
 
 form.addEventListener('submit', async event => {
   event.preventDefault();
