@@ -78,6 +78,8 @@ footer{background:#173f32;color:#f7f4e9;padding:28px 24px}.footer-inner{max-widt
 .editor .featured-choice{display:flex;align-items:center;gap:8px;margin-top:12px}
 .editor .featured-choice input{width:16px;height:16px;margin:0;accent-color:#173f32}
 .store-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 16px}
+.store-editor-toolbar{display:flex;align-items:start;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.store-editor-toolbar .store-tabs{margin:0}
 .editor .store-tabs button[aria-pressed="true"]{background:#173f32;color:#fff}
 .editor .store-visibility{display:flex;align-items:center;gap:8px}
 .editor .store-visibility input{width:16px;height:16px;margin:0;accent-color:#173f32}
@@ -125,7 +127,10 @@ body:has(.product-image-search[open]){overflow:hidden}
 <section id="storefront-editor" class="editor" aria-labelledby="editor-title" hidden>
   <h2 id="editor-title">Editar Mercado Soder</h2>
   <form id="editor-form">
-    <div id="editor-stores" class="store-tabs" role="group" aria-label="Lojas para editar"></div>
+    <div class="store-editor-toolbar">
+      <div id="editor-stores" class="store-tabs" role="group" aria-label="Lojas para editar"></div>
+      <button type="button" id="add-store">Adicionar aba</button>
+    </div>
     <fieldset>
       <legend>Aba da loja</legend>
       <div class="editor-grid">
@@ -316,21 +321,29 @@ function renderProducts() {
   }
 }
 
+function createStore(index) {
+  return {
+    storeName: defaultStoreNames[index] ?? 'Loja ' + (index + 1),
+    visible: index === 0,
+    copy: {
+      ...initialCopy, location: '', validityDays: '', validityMonth: '', productNote: '',
+      pageTitle: 'Mercado Soder | Ofertas',
+      topline: 'Mercado Soder · Ofertas especiais',
+      sectionTitle: 'Ofertas da loja',
+      sectionText: 'Confira os produtos e preços desta loja.',
+      footerNote: 'Consulte a loja para confirmar estoque e condições.'
+    },
+    products: []
+  };
+}
+
 function listStores(content) {
-  return defaultStoreNames.map((name, index) => {
-    const blank = {
-      copy: {
-        ...initialCopy, location: '', validityDays: '', validityMonth: '', productNote: '',
-        pageTitle: 'Mercado Soder | Ofertas',
-        topline: 'Mercado Soder · Ofertas especiais',
-        sectionTitle: 'Ofertas da loja',
-        sectionText: 'Confira os produtos e preços desta loja.',
-        footerNote: 'Consulte a loja para confirmar estoque e condições.'
-      },
-      products: []
-    };
-    const saved = index === 0 ? content : content.branches?.[index - 1];
-    return { ...(saved ?? blank), storeName: saved?.storeName ?? name, visible: saved?.visible ?? index === 0 };
+  const { branches, ...primary } = content;
+  const stores = [primary, ...(Array.isArray(branches) ? branches : [])];
+  return Array.from({ length: Math.max(stores.length, defaultStoreNames.length) }, (_, index) => {
+    const defaults = createStore(index);
+    const saved = stores[index];
+    return { ...defaults, ...saved, copy: { ...defaults.copy, ...saved?.copy } };
   });
 }
 
@@ -380,6 +393,7 @@ window.soderStorefront = {
   "footerNote": "Informações do rodapé"
 },
   initial: initialContent,
+  createStore,
   listStores,
   safeImage,
   displayImage,
@@ -419,6 +433,6 @@ window.soderStorefront = {
 search.addEventListener('input', renderProducts);
 sort.addEventListener('change', renderProducts);
 </script>
-<script type="module" src="./storefront-admin.js?v=12"></script>
+<script type="module" src="./storefront-admin.js?v=13"></script>
 </body>
 </html>

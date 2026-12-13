@@ -39,6 +39,7 @@ const grantButton = byId('grant-access');
 const members = collection(database, 'editors');
 const form = byId('editor-form');
 const storeTabs = byId('editor-stores');
+const addStore = byId('add-store');
 const storeName = byId('store-name');
 const storeVisible = byId('store-visible');
 const productList = byId('editor-products');
@@ -364,6 +365,14 @@ function updateStoreTab() {
     + (storeVisible.checked ? '' : ' · oculta');
 }
 
+function buildStoreTab({ content }, index) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = content.storeName + (content.visible ? '' : ' · oculta');
+  button.addEventListener('click', () => selectStore(index));
+  return button;
+}
+
 function storeDraft() {
   if (activeStore < 0) return;
   drafts[activeStore].fields = {
@@ -437,13 +446,7 @@ async function openEditor() {
     view.display(content);
     activeStore = -1;
     drafts = view.listStores(content).map(store => ({ content: store }));
-    storeTabs.replaceChildren(...drafts.map(({ content }, index) => {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.textContent = content.storeName + (content.visible ? '' : ' · oculta');
-      button.addEventListener('click', () => selectStore(index));
-      return button;
-    }));
+    storeTabs.replaceChildren(...drafts.map(buildStoreTab));
     selectStore(0);
     editor.hidden = false;
     editStatus.textContent = '';
@@ -540,6 +543,16 @@ promotionStart.addEventListener('change', () => {
   if (!promotionEnd.value) promotionEnd.value = promotionStart.value;
 });
 addButton.addEventListener('click', () => addProduct({}, true));
+addStore.addEventListener('click', () => {
+  if (!authorized || publishing || activeStore < 0) return;
+  const index = drafts.length;
+  const draft = { content: view.createStore(index) };
+  drafts.push(draft);
+  storeTabs.append(buildStoreTab(draft, index));
+  selectStore(index);
+  storeName.focus();
+  storeName.select();
+});
 storeName.addEventListener('input', updateStoreTab);
 storeVisible.addEventListener('change', updateStoreTab);
 closeButton.addEventListener('click', closeEditor);
