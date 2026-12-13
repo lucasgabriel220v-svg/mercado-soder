@@ -73,6 +73,7 @@ select{border:1px solid #deded4;border-radius:30px;padding:12px 15px;background:
 .tag{position:absolute;top:12px;left:12px;background:#b51f24;color:#fff;border-radius:20px;padding:7px 10px;font-size:10px;font-weight:850;letter-spacing:.06em;text-transform:uppercase}
 .product.featured{border-color:#b99b52}
 .tag.featured{background:#e8c879;color:#1d2923}
+.tag.sponsored{position:static;display:inline-block;margin-top:4px;background:#e7eadf;color:#25342b}
 .info{padding:16px}.cat{font-size:10px;color:#8b9286;letter-spacing:.13em;text-transform:uppercase}
 h3{font:500 21px Georgia,serif;margin:7px 0 4px;overflow-wrap:anywhere}.desc{font-size:11px;color:#858b80;overflow-wrap:anywhere}
 .price-line{display:flex;align-items:baseline;gap:6px;margin-top:15px}.price{font-size:27px;font-weight:850;letter-spacing:-.04em;color:#173f32}.unit{font-size:12px;color:#788175}
@@ -86,6 +87,25 @@ footer{background:#173f32;color:#f7f4e9;padding:28px 24px}.footer-inner{max-widt
 .header-controls,.account{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .theme-toggle,.account button,.editor button,.editor .image-link{font:inherit;font-weight:700;padding:9px 12px;border:1px solid #34644d;border-radius:8px;background:#fffdf8;color:#173f32}
 .theme-toggle{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+.offer-notifications{position:relative;margin-left:auto}
+.offer-notifications summary{list-style:none;position:relative;width:42px;height:42px;display:grid;place-items:center;cursor:pointer;border:1px solid #34644d;border-radius:8px;background:#fffdf8;color:#173f32}
+.offer-notifications summary::-webkit-details-marker{display:none}
+.offer-notifications summary svg{width:20px;height:20px}
+.notification-count{position:absolute;top:-5px;right:-5px;min-width:17px;padding:2px 4px;border-radius:12px;background:#b51f24;color:#fff;font-size:10px;text-align:center}
+.notification-panel,.notification-toast{background:#fffdf8;color:#1d2923;border:1px solid #dcd8c9;border-radius:12px;padding:14px;box-shadow:0 12px 30px #0002}
+.notification-panel{position:absolute;z-index:5;right:0;top:calc(100% + 8px);width:min(330px,calc(100vw - 28px))}
+.notification-panel h2{margin:0;font-size:17px}
+.notification-panel p{margin:8px 0;font-size:13px}
+.notification-panel button{color:#fff;background:#173f32;border:1px solid #34644d;border-radius:8px;padding:8px 11px;font-weight:700}
+.notification-panel ul{padding:0;margin:12px 0 0;list-style:none;max-height:220px;overflow:auto;font-size:13px}
+.notification-panel li{padding:8px 0;border-top:1px solid #dcd8c9;overflow-wrap:anywhere}
+.notification-toast{position:fixed;z-index:6;bottom:16px;right:16px;max-width:calc(100vw - 32px);font-size:14px}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media(max-width:480px){
+  .header{display:grid;grid-template-columns:minmax(0,1fr) auto}
+  .header-controls{grid-column:1/-1}
+  .offer-notifications{grid-column:2;grid-row:1}
+}
 .theme-toggle .theme-light-icon{display:none}
 [data-theme="dark"] .theme-toggle .theme-light-icon{display:inline}
 [data-theme="dark"] .theme-toggle .theme-dark-icon{display:none}
@@ -169,10 +189,16 @@ body:has(.product-image-search[open]){overflow:hidden}
 [data-theme="dark"] :is(.theme-toggle,.account button,.editor button,.editor .image-link){
   background:var(--dark-input);color:var(--dark-accent);border-color:var(--dark-border);
 }
+[data-theme="dark"] :is(.offer-notifications summary,.notification-panel,.notification-toast){
+  background:var(--dark-surface);color:var(--site-on-background);border-color:var(--dark-border);
+}
+[data-theme="dark"] .notification-panel li{border-color:var(--dark-border)}
+[data-theme="dark"] .notification-panel button{background:#28543e;border-color:#6a9d80}
 [data-theme="dark"] :is(.category.active,.category:hover,.account .primary,.editor .primary,.editor .store-tabs button[aria-pressed="true"]){
   background:#28543e;color:#fff;border-color:#6a9d80;
 }
 [data-theme="dark"] .product.featured{border-color:#d2ac59}
+[data-theme="dark"] .tag.sponsored{background:#304a39;color:#e0f1e5}
 [data-theme="dark"] .editor .store-editor-tab .remove-store{color:#ffc1ba}
 [data-theme="dark"] .editor .store-editor-tab .remove-store:hover{background:#492525}
 [data-theme="dark"] :is(.editor .featured-choice input,.editor .store-visibility input){accent-color:#8ec7a1}
@@ -188,7 +214,22 @@ body:has(.product-image-search[open]){overflow:hidden}
 <header><div class="header"><div class="brand"><div class="mark" data-copy="mark">S</div><div><div class="brand-name" data-copy="brand">Soder</div><div class="brand-sub" data-copy="location">Mercado · Menino Deus</div></div></div><div class="header-note" data-copy="headerNote">Confira as ofertas e economize nas compras da semana.</div><div class="header-controls">
 <button type="button" class="theme-toggle" id="theme-toggle" aria-pressed="false" hidden><span class="theme-dark-icon" aria-hidden="true">☾</span><span class="theme-light-icon" aria-hidden="true">☀</span> Modo escuro</button>
 <div class="account"><button type="button" id="google-sign-in" hidden>Entrar com Google</button><button type="button" class="primary" id="edit-storefront" hidden>Editar site</button><button type="button" id="manage-access" hidden>Permissões</button><button type="button" id="sign-out" hidden>Sair</button><span class="account-status" id="account-status" role="status"></span></div>
-</div></div></header>
+</div>
+<details id="offer-notifications" class="offer-notifications">
+  <summary>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12a2 2 0 0 0 4 0"/></svg>
+    <span class="sr-only">Notificações de ofertas</span>
+    <span id="offer-notification-count" class="notification-count" aria-hidden="true" hidden></span>
+  </summary>
+  <div class="notification-panel">
+    <h2>Avisos de ofertas</h2>
+    <p id="offer-notification-description">Entre com Google para escolher como receber avisos de novas ofertas.</p>
+    <button type="button" id="offer-notification-toggle">Entrar com Google</button>
+    <p id="offer-notification-status" role="status"></p>
+    <ul id="offer-notification-history" aria-label="Ofertas recentes"></ul>
+  </div>
+</details>
+</div></header>
 <script>connectThemeToggle(document.getElementById("theme-toggle"));</script>
 <main>
 <section id="access-panel" class="editor" aria-labelledby="access-title" hidden>
@@ -259,6 +300,7 @@ body:has(.product-image-search[open]){overflow:hidden}
 </main>
 <footer><div class="footer-inner"><div class="brand"><div class="mark" data-copy="mark">S</div><div><div class="brand-name" data-copy="brand">Soder</div><div class="brand-sub" data-copy="location">Mercado · Menino Deus</div></div></div><p data-copy="footerNote">Preços válidos de 11 a 13/12/2026, conforme disponibilidade.<br>Consulte a loja para confirmar estoque e condições.</p></div></footer>
 </div>
+<p id="offer-notification-toast" class="notification-toast" role="status" hidden></p>
 <script>
 const initialProducts = [
  {"id":1,"name":"Paleta suína","category":"Carnes","desc":"Preço por quilo","price":9.99,"unit":"kg","tag":"Oferta do fim de semana","img":"./images/paleta-suina.webp"},
@@ -391,12 +433,9 @@ function renderProducts() {
     const info = element('div', 'info');
     const price = element('div', 'price-line');
     price.append(element('span', 'price', money.format(product.price)), element('span', 'unit', '/ ' + product.unit));
-    info.append(
-      element('div', 'cat', product.category),
-      element('h3', '', product.name),
-      price,
-      element('div', 'note', current.copy.productNote)
-    );
+    info.append(element('div', 'cat', product.category), element('h3', '', product.name));
+    if (product.sponsored === true) info.append(element('span', 'tag sponsored', 'Patrocinado'));
+    info.append(price, element('div', 'note', current.copy.productNote));
     if (product.desc) info.insertBefore(element('div', 'desc', product.desc), price);
     card.append(photo, info);
     return card;
@@ -521,6 +560,7 @@ window.soderStorefront = {
 search.addEventListener('input', renderProducts);
 sort.addEventListener('change', renderProducts);
 </script>
-<script type="module" src="./storefront-admin.js?v=15"></script>
+<script type="module" src="./offer-notifications.js?v=1"></script>
+<script type="module" src="./storefront-admin.js?v=16"></script>
 </body>
 </html>

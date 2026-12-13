@@ -221,6 +221,12 @@ function addProduct(product = {}, focus = false) {
   featured.type = 'checkbox';
   featured.checked = product.featured === true;
   featuredLabel.append(featured, 'Destacar promoção');
+  const sponsoredLabel = document.createElement('label');
+  sponsoredLabel.className = 'featured-choice';
+  const sponsored = document.createElement('input');
+  sponsored.type = 'checkbox';
+  sponsored.checked = product.sponsored === true;
+  sponsoredLabel.append(sponsored, 'Marcar como patrocinada');
   const source = labeledField('Cole o link HTTPS ou a imagem', 'img', '', 'text', 4000);
   source.input.inputMode = 'url';
   source.input.placeholder = 'https://…';
@@ -341,7 +347,7 @@ function addProduct(product = {}, focus = false) {
   photoActions.append(removeImage);
   actions.append(preview, imageSearch, remove);
   photos.append(photoSummary, photoFields, photoActions);
-  card.append(legend, grid, featuredLabel, actions, photos, photoStatus);
+  card.append(legend, grid, featuredLabel, sponsoredLabel, actions, photos, photoStatus);
   refreshPreview();
   card.readOffer = () => {
     if (loading) throw new Error('Aguarde o processamento das fotos.');
@@ -355,7 +361,7 @@ function addProduct(product = {}, focus = false) {
       const input = inputs[key];
       values[key] = key === 'price' ? input.valueAsNumber : input.value.trim();
     }
-    return { ...values, img: image, featured: featured.checked };
+    return { ...values, img: image, featured: featured.checked, sponsored: sponsored.checked };
   };
   productList.append(card);
   if (focus) inputs.name.focus();
@@ -631,6 +637,7 @@ signInButton.addEventListener('click', async () => {
 });
 signOutButton.addEventListener('click', async () => {
   try {
+    await view.stopOfferNotificationsForSignOut?.();
     await signOut(auth);
   } catch {
     accountStatus.textContent = 'Não foi possível sair. Tente novamente.';
@@ -742,6 +749,8 @@ onIdTokenChanged(auth, async user => {
   }
   if (attempt !== loginAttempt) return;
 
+  view.offerAccount = verifiedGoogle ? user.uid : undefined;
+  window.dispatchEvent(new Event('soder-offer-account'));
   const previousEmail = editorEmail;
   editorEmail = verifiedGoogle ? email : null;
   isOwner = verifiedGoogle && email === owner;
@@ -762,6 +771,16 @@ onIdTokenChanged(auth, async user => {
     displayEditorAccess(false);
   }
 });
+
+view.watchOffers = (update, onError) => onSnapshot(storefront, { includeMetadataChanges: true }, snapshot => {
+  if (snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites) return;
+  try {
+    update(readSnapshot(snapshot));
+  } catch (error) {
+    onError(error);
+  }
+}, onError);
+window.dispatchEvent(new Event('soder-offer-updates-ready'));
 
 getDocFromServer(storefront).then(snapshot => {
   if (draftRevision === 0) view.display(readSnapshot(snapshot).content);
