@@ -103,11 +103,11 @@ def render_offer(output, store_id, offer_id, store_name, note, product):
     url = urljoin(PUBLIC_URL, path)
     target = '../../../?' + urlencode({'loja': store_id, 'oferta': offer_id})
     image = make_image(product, page, url)
-    title = f"{product['name']} | Mercado Soder"
+    title = f"{product['name']} | Mercado Soder Ofertas"
     description = ' · '.join(filter(None, [f"{money(product['price'])} / {product['unit']}", store_name, note]))
     fields = {
         'og:title': title, 'og:description': description, 'og:type': 'website',
-        'og:url': url, 'og:site_name': 'Mercado Soder', 'og:locale': 'pt_BR',
+        'og:url': url, 'og:site_name': 'Mercado Soder Ofertas', 'og:locale': 'pt_BR',
     }
     if image:
         fields['og:image'] = image

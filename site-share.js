@@ -23,7 +23,7 @@ function prepareImage() {
 
 profile.addEventListener('click', prepareImage);
 share.addEventListener('click', async () => {
-  const data = imageFile ? { title: 'Mercado Soder', text, url: website, files: [imageFile] } : undefined;
+  const data = imageFile ? { title: 'Mercado Soder Ofertas', text, url: website, files: [imageFile] } : undefined;
   status.textContent = '';
   try {
     if (data && navigator.canShare?.(data)) {
