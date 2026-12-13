@@ -92,21 +92,6 @@ body:has(.product-image-search[open]){overflow:hidden}
 .product-image-footer{display:flex;margin-top:16px}
 .editor-preview{width:72px;height:56px;object-fit:cover;border-radius:6px}
 .editor button:disabled{opacity:.65;cursor:wait}
-.poster-dialog{width:min(920px,calc(100% - 24px));max-height:calc(100% - 24px);padding:20px;overflow:auto;overscroll-behavior:contain;position:fixed}
-.poster-dialog::backdrop{background:#15251e72}
-body:has(.poster-dialog[open]){overflow:hidden}
-.poster-header{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.poster-header h2{margin:0}
-.poster-dialog .poster-check{display:flex;align-items:center;gap:8px;margin:10px 0}
-.poster-dialog .poster-check input{width:auto}
-.poster-dialog [aria-invalid="true"]{border-color:#b51f24}
-.poster-thumbnail{width:80px;height:70px;object-fit:contain;border:1px solid #dcd8c9;border-radius:6px}
-.poster-crop{border:1px solid #dcd8c9;border-radius:10px;padding:12px}
-.poster-crop h3{margin-top:0}
-.poster-crop-surface{position:relative;width:fit-content;max-width:100%;margin:auto;touch-action:none;cursor:crosshair}
-.poster-crop-surface canvas{display:block;max-width:100%;max-height:58vh;object-fit:contain}
-.poster-crop-outline{position:absolute;pointer-events:none;border:2px solid #fff;box-shadow:0 0 0 1px #173f32,0 0 0 200vmax #132a2440}
-.poster-crop-surface{overflow:hidden}
 </style>
 </head>
 <body>
@@ -145,9 +130,6 @@ body:has(.poster-dialog[open]){overflow:hidden}
       <div id="editor-copy" class="editor-grid"></div>
     </details>
     <h3>Produtos e ofertas</h3>
-    <div class="editor-actions">
-      <button type="button" id="import-poster">Importar cartaz</button>
-    </div>
     <datalist id="offer-categories"></datalist>
     <div id="editor-products"></div>
     <div class="editor-publish">
@@ -160,36 +142,6 @@ body:has(.poster-dialog[open]){overflow:hidden}
     </div>
   </form>
 </section>
-<dialog id="poster-dialog" class="editor poster-dialog" aria-labelledby="poster-title">
-  <div class="poster-header">
-    <h2 id="poster-title">Importar cartaz</h2>
-    <button type="button" id="poster-close">Fechar</button>
-  </div>
-  <p class="editor-help">Envie uma imagem ou um PDF de até 4 páginas. A leitura acontece no navegador.</p>
-  <label>Arquivo do cartaz
-    <input type="file" id="poster-file" accept="image/jpeg,image/png,image/webp,application/pdf" autofocus>
-  </label>
-  <button type="button" id="poster-retry" hidden>Ler cartaz novamente</button>
-  <p id="poster-status" role="status"></p>
-  <label id="poster-period-label" class="poster-check" hidden>
-    <input id="poster-period" type="checkbox">
-    <span>Usar em todas as ofertas a validade <strong id="poster-period-dates"></strong></span>
-  </label>
-  <div id="poster-items"></div>
-  <section id="poster-crop" class="poster-crop" hidden aria-label="Ajustar foto">
-    <h3>Ajustar foto</h3>
-    <p id="poster-crop-help" class="editor-help" tabindex="-1">Arraste no cartaz para selecionar apenas a foto do produto.</p>
-    <div id="poster-crop-surface" class="poster-crop-surface"><span id="poster-crop-outline" class="poster-crop-outline" hidden></span></div>
-    <div class="editor-actions">
-      <button type="button" id="poster-crop-save" class="primary" disabled>Usar recorte</button>
-      <button type="button" id="poster-crop-cancel">Voltar à revisão</button>
-    </div>
-  </section>
-  <div class="editor-actions">
-    <button type="button" id="poster-add" disabled>Adicionar linha</button>
-    <button type="button" id="poster-apply" class="primary" disabled>Adicionar itens selecionados ao rascunho</button>
-  </div>
-</dialog>
 <section class="hero"><div><div class="eyebrow" data-copy="eyebrow">Ofertas da semana</div><h1 data-copy="headline">Preço bom é<br>no Mercado Soder.</h1><p data-copy="heroText">Veja as promoções disponíveis, confira os preços e escolha seus produtos favoritos. As ofertas estão organizadas para facilitar sua consulta.</p></div><div class="validity"><span>Promoção válida</span><strong data-copy="validityDays">11 a 13</strong><span data-copy="validityMonth">De dezembro de 2026</span></div></section>
 <div class="controls"><div class="search"><input id="search" type="search" aria-label="Buscar ofertas" placeholder="Buscar uma oferta ou produto..."></div><select id="sort" aria-label="Ordenar ofertas"><option value="featured">Ofertas em destaque</option><option value="low">Menor preço</option><option value="high">Maior preço</option></select></div>
 <div class="categories" id="category-list"><button class="category active" data-category="Todos">Todas as ofertas</button><button class="category" data-category="Carnes">Carnes</button><button class="category" data-category="Aves">Aves</button><button class="category" data-category="Embutidos">Embutidos</button><button class="category" data-category="Limpeza">Limpeza</button></div>
@@ -368,6 +320,6 @@ search.addEventListener('input', renderProducts);
 sort.addEventListener('change', renderProducts);
 window.soderStorefront.display(current);
 </script>
-<script type="module" src="./storefront-admin.js?v=10"></script>
+<script type="module" src="./storefront-admin.js?v=8"></script>
 </body>
 </html>
