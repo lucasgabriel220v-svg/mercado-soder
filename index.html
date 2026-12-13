@@ -58,37 +58,57 @@ header{background:#fffdf8;color:#1d2923;border-bottom:1px solid #e9e4d8}
 .brand{display:flex;align-items:center;gap:12px}.mark{width:46px;height:46px;flex-shrink:0;border-radius:50%;display:grid;place-items:center;background:var(--site-primary);color:var(--site-secondary);font:26px Georgia,serif}
 .brand-name{font:clamp(20px, 3.8vw, 26px) Georgia,serif;overflow-wrap:anywhere}.brand-sub{font-size:9px;letter-spacing:.2em;text-transform:uppercase;color:#788175;margin-top:4px}
 .header-note{font-size:12px;color:#657267}main{max-width:1120px;margin:auto;padding:28px 24px 65px}
-.hero{background:linear-gradient(115deg,#173f32,#245b43 68%,#88734a);color:white;border-radius:22px;padding:45px 48px;display:flex;justify-content:space-between;align-items:center;gap:24px;overflow:hidden}
+.hero{background:linear-gradient(115deg,#173f32,#245b43 68%,#88734a);color:white;border-radius:18px;padding:clamp(20px,3vw,32px);display:flex;justify-content:space-between;align-items:center;gap:18px;overflow:hidden}
 .eyebrow{color:#e8c879;font-size:11px;font-weight:800;letter-spacing:.2em;text-transform:uppercase}
-h1{font:500 clamp(38px,5vw,58px)/1.05 Georgia,serif;margin:14px 0 12px}.hero p{max-width:510px;color:#e1e8e0;line-height:1.65;margin:0;font-size:14px}
-.validity{min-width:190px;border:1px solid #ffffff65;background:#ffffff18;border-radius:16px;padding:18px;text-align:center}
-.validity strong{display:block;font:24px Georgia,serif;color:#f1d58f;margin:6px 0}.validity span{font-size:10px;letter-spacing:.12em;text-transform:uppercase}
-.controls{display:flex;gap:12px;align-items:center;justify-content:space-between;margin:32px 0 18px;flex-wrap:wrap}
-.search{flex:1;min-width:220px;max-width:430px}.search input{width:100%;border:1px solid #deded4;border-radius:30px;padding:13px 17px;background:#fffdf8;color:#26372e;outline:none}
+h1{font:500 clamp(28px,4.5vw,46px)/1.08 Georgia,serif;margin:8px 0;overflow-wrap:anywhere}.hero p{max-width:55ch;color:#e1e8e0;line-height:1.5;margin:0;font-size:14px}
+.validity{min-width:155px;max-width:100%;border:1px solid #ffffff65;background:#ffffff18;border-radius:12px;padding:10px 14px;text-align:center;overflow-wrap:anywhere}
+.validity strong{display:block;font:21px Georgia,serif;color:#f1d58f;margin:3px 0}.validity span{font-size:10px;letter-spacing:.12em;text-transform:uppercase}
+.offer-browser{margin-top:22px}
+.controls{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:10px;margin:0 0 10px}
+.controls :is(input,select,button){min-height:44px}
+.offer-search-actions{display:flex;justify-content:flex-end;align-items:center;min-width:0}
+.offer-clear{font:inherit;font-size:13px;font-weight:700;padding:6px 10px;border:1px solid #e3dfd5;border-radius:10px;background:#fffdf8;color:#173f32}
+.search{min-width:0}.search input{width:100%;border:1px solid #deded4;border-radius:10px;padding:10px 12px;background:#fffdf8;color:#26372e;outline:none}
 :is(button,input,select,textarea,summary,a):focus-visible{outline:2px solid #39705a;outline-offset:3px}
 select{border:1px solid #deded4;border-radius:30px;padding:12px 15px;background:#fffdf8;color:#354239}
-.categories{display:flex;gap:9px;flex-wrap:wrap;margin:0 0 26px}
+.categories{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 18px;padding:5px}.categories .category{min-height:44px;white-space:nowrap}
 .category{border:1px solid #e3dfd5;background:#fffdf8;color:#425147;padding:9px 16px;border-radius:24px;font-size:12px}
 .category.active,.category:hover{background:var(--site-primary);color:#fff;border-color:var(--site-primary)}
-.section-title{display:flex;justify-content:space-between;align-items:end;gap:12px;margin:0 0 17px}
-.section-title h2{font:500 30px Georgia,serif;margin:0}.section-title p{color:#7b847a;font-size:12px;margin:6px 0 0}
-.count{font-size:12px;color:#788175}
+.section-title{display:flex;justify-content:space-between;align-items:start;gap:12px;margin:0 0 14px}
+.section-title h2{font:500 clamp(22px,3vw,32px) Georgia,serif;margin:0;overflow-wrap:anywhere}.section-title p{color:#526057;font-size:13px;margin:4px 0 0}
+.count{white-space:nowrap;font-size:12px;color:#526057;background:#e9eee6;border-radius:6px;padding:5px 7px}
 .products{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:17px}
-.product{background:#fffdf8;color:#25342b;border:1px solid #ebe6dc;border-radius:17px;overflow:hidden;transition:.2s}
+.product{display:grid;grid-template-rows:auto 1fr;min-width:0;background:#fffdf8;color:#25342b;border:1px solid #ebe6dc;border-radius:14px;overflow:hidden;transition:transform .2s,box-shadow .2s}
 .product:hover{transform:translateY(-3px);box-shadow:0 12px 28px #1d29230c}
-.photo{height:190px;background:#f0eee7;position:relative}.photo img{width:100%;height:100%;object-fit:cover;display:block}
+.photo{aspect-ratio:16/10;background:#f0eee7;position:relative;overflow:hidden}.photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}.product:not(.has-image){grid-template-rows:1fr}
 .tag{position:absolute;top:12px;left:12px;background:#b51f24;color:#fff;border-radius:20px;padding:7px 10px;font-size:10px;font-weight:850;letter-spacing:.06em;text-transform:uppercase}
 .product.featured{border-color:#b99b52}
 .tag.featured{background:#e8c879;color:#1d2923}
+.info .tag{position:static}
 .tag.sponsored{position:static;display:inline-block;margin-top:4px;background:#e7eadf;color:#25342b}
-.info{padding:16px}.cat{font-size:10px;color:#8b9286;letter-spacing:.13em;text-transform:uppercase}
-h3{font:500 21px Georgia,serif;margin:7px 0 4px;overflow-wrap:anywhere}.desc{font-size:11px;color:#858b80;overflow-wrap:anywhere}
-.price-line{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;margin-top:15px}.price{font-size:27px;font-weight:850;letter-spacing:-.04em;color:#173f32;overflow-wrap:anywhere}.unit{font-size:12px;color:#788175}
-.note{margin-top:12px;padding-top:10px;border-top:1px solid #eee9df;font-size:10px;color:#8a8f85}
+.info{display:flex;align-items:flex-start;flex-direction:column;padding:14px;min-width:0}.cat{font-size:10px;color:#59665b;letter-spacing:.13em;text-transform:uppercase}
+h3{font:500 21px Georgia,serif;margin:7px 0 4px;overflow-wrap:anywhere}.desc{font-size:12px;color:#59665b;overflow-wrap:anywhere}
+.price-line{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;margin-top:7px}.price{font-size:27px;font-weight:850;letter-spacing:-.04em;color:#173f32;overflow-wrap:anywhere}.unit{font-size:12px;color:#59665b}
+.note{margin-top:8px;font-size:11px;color:#59665b;overflow-wrap:anywhere}.info .desc{margin-top:5px}.info .share-actions{margin-top:auto;width:100%}
 .empty{grid-column:1/-1;background:#fffdf8;padding:40px;text-align:center;border-radius:16px;color:#7b847a}
 footer{background:#173f32;color:#f7f4e9;padding:28px 24px}.footer-inner{max-width:1120px;margin:auto;display:flex;justify-content:space-between;gap:18px;align-items:center}footer p{font-size:11px;color:#d0d9d0;margin:0;text-align:right}
-@media(max-width:760px){.hero{padding:32px;align-items:flex-start;flex-direction:column}.validity{width:100%;text-align:left}.products{grid-template-columns:repeat(2,minmax(0,1fr))}.photo{height:155px}}
-@media(max-width:480px){.header{padding:14px}.header-note{display:none}main{padding:18px 13px 45px}.hero{padding:25px;border-radius:17px}h1{font-size:39px}.products{gap:10px}.photo{height:125px}.info{padding:11px}h3{font-size:17px}.price{font-size:23px}.section-title{align-items:flex-start;flex-direction:column}.footer-inner{align-items:flex-start;flex-direction:column}footer p{text-align:left}}
+@media(max-width:760px){
+  .products{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:520px){
+  .header{padding:14px}.header-note{display:none}main{padding:14px 13px 45px}
+  .hero{display:grid;gap:10px;padding:16px;border-radius:12px}
+  .hero p{font-size:13px}.validity{text-align:left;min-width:0;width:fit-content}
+  .validity strong{display:inline;margin:0 5px;font-size:17px}.validity span{letter-spacing:.03em}
+  .controls{grid-template-columns:minmax(0,1fr) auto}.search{grid-column:1/-1}
+  .controls select{width:100%;min-width:0}
+  .categories{overflow-x:auto;flex-wrap:nowrap;margin-bottom:12px}
+  .products{grid-template-columns:minmax(0,1fr);gap:10px}
+  .product.has-image{grid-template-columns:clamp(82px,25vw,115px) minmax(0,1fr);grid-template-rows:1fr}
+  .photo{aspect-ratio:auto;min-height:112px}.photo .tag{top:7px;left:5px;max-width:calc(100% - 10px);padding:5px 6px;font-size:8px;overflow-wrap:anywhere}
+  .info{padding:10px}.info h3{font-size:18px}.price{font-size:23px}
+  .footer-inner{align-items:flex-start;flex-direction:column}footer p{text-align:left}
+}
 
 [hidden]{display:none!important}
 .header-controls,.account{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -111,6 +131,7 @@ footer{background:#173f32;color:#f7f4e9;padding:28px 24px}.footer-inner{max-widt
 .notification-toast{position:fixed;z-index:6;bottom:16px;right:16px;max-width:calc(100vw - 32px);font-size:14px}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .store-visit{display:flex;align-items:center;justify-content:space-between;gap:12px 24px;flex-wrap:wrap;padding:14px 16px;margin:0 0 18px;border-radius:12px;border:1px solid #dcd8c9;background:#fffdf8}
+.hero + .store-visit{margin-top:10px}
 .store-visit p{margin:4px 0;font-size:13px;white-space:pre-line;overflow-wrap:anywhere}
 .store-visit a,.offer-share{color:#173f32;font-size:13px;font-weight:700;text-underline-offset:3px}
 .store-visit a{display:inline-block;padding:8px 0}
@@ -130,7 +151,15 @@ footer{background:#173f32;color:#f7f4e9;padding:28px 24px}.footer-inner{max-widt
 .product{position:relative}
 .offer-open{padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left}
 .offer-open::after{content:'';position:absolute;inset:0}
-.offer-share{position:relative;z-index:1}
+.share-actions{display:flex;flex-wrap:wrap;align-items:center;gap:0 12px;margin-top:4px}
+.profile-dialog .share-actions{justify-content:center}
+.share-actions .offer-share{margin-top:0}
+.offer-share,.copy-link{position:relative;z-index:1}
+.copy-link{min-height:44px;border:0;border-radius:6px;background:transparent;color:#173f32;font:inherit;font-size:13px;font-weight:700;padding:4px 2px;text-decoration:underline;text-underline-offset:3px}
+.share-copy-status{flex-basis:100%;font-size:12px;color:inherit}
+.share-copy-status:empty{margin:0}
+.share-copy-field{position:relative;z-index:1;min-width:0;width:100%;font-size:13px;padding:8px}
+[data-theme="dark"] .copy-link{color:var(--dark-accent)}
 .product:focus{outline:2px solid #39705a;outline-offset:3px}
 #offer-link-status{padding:12px 14px}
 .product-screen{position:fixed;inset:0;width:100%;height:100%;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:var(--site-background);color:var(--site-on-background);overflow:auto}
@@ -164,7 +193,6 @@ body:has(.product-screen[open]){overflow:hidden}
 .metrics-display progress{width:100%;accent-color:#39705a}
 .profile-share-options{display:grid;gap:8px;font-size:13px;margin:8px 0}
 @media(max-width:620px){.product-screen-layout{grid-template-columns:1fr}.product-screen-layout img{max-height:42vh}}
-@media(max-width:350px){.products{grid-template-columns:1fr}.search{min-width:0;width:100%;flex-basis:100%}}
 @media(prefers-reduced-motion:reduce){.product{transition:none}.product:hover{transform:none}}
 @media(max-width:480px){
   .header{display:grid;grid-template-columns:minmax(0,1fr) auto}
@@ -265,6 +293,8 @@ body:has(.product-image-search[open]){overflow:hidden}
 [data-theme="dark"] :is(.category.active,.category:hover,.account .primary,.editor .primary,.editor .store-tabs button[aria-pressed="true"]){
   background:#28543e;color:#fff;border-color:#6a9d80;
 }
+[data-theme="dark"] .offer-clear{color:var(--dark-accent);background:var(--dark-input);border-color:var(--dark-border)}
+[data-theme="dark"] .count{background:var(--dark-surface)}
 [data-theme="dark"] .product.featured{border-color:#d2ac59}
 [data-theme="dark"] .tag.sponsored{background:#304a39;color:#e0f1e5}
 [data-theme="dark"] .editor .store-editor-tab .remove-store{color:#ffc1ba}
@@ -384,6 +414,7 @@ body:has(.product-image-search[open]){overflow:hidden}
 <p id="stores-status" class="empty" role="status">Carregando ofertas…</p>
 <div id="store-offers" hidden>
 <p id="offer-link-status" class="empty" role="status" hidden></p>
+<section class="hero"><div><div class="eyebrow" data-copy="eyebrow">Ofertas da semana</div><h1 data-copy="headline">Preço bom é<br>no Mercado Soder.</h1><p data-copy="heroText">Veja as promoções disponíveis, confira os preços e escolha seus produtos favoritos. As ofertas estão organizadas para facilitar sua consulta.</p></div><div class="validity"><span>Promoção válida</span><strong data-copy="validityDays">11 a 13</strong><span data-copy="validityMonth">De dezembro de 2026</span></div></section>
 <section id="store-visit" class="store-visit" aria-label="Endereço e horários da loja" hidden>
   <div>
     <p id="store-visit-address" hidden></p>
@@ -398,10 +429,19 @@ body:has(.product-image-search[open]){overflow:hidden}
   </div>
   <a id="store-directions" target="_blank" rel="noopener noreferrer" hidden>Como chegar</a>
 </section>
-<section class="hero"><div><div class="eyebrow" data-copy="eyebrow">Ofertas da semana</div><h1 data-copy="headline">Preço bom é<br>no Mercado Soder.</h1><p data-copy="heroText">Veja as promoções disponíveis, confira os preços e escolha seus produtos favoritos. As ofertas estão organizadas para facilitar sua consulta.</p></div><div class="validity"><span>Promoção válida</span><strong data-copy="validityDays">11 a 13</strong><span data-copy="validityMonth">De dezembro de 2026</span></div></section>
-<div class="controls"><div class="search"><input id="search" type="search" aria-label="Buscar ofertas" placeholder="Buscar uma oferta ou produto..."></div><select id="sort" aria-label="Ordenar ofertas"><option value="featured">Ofertas em destaque</option><option value="low">Menor preço</option><option value="high">Maior preço</option></select></div>
-<div class="categories" id="category-list"><button class="category active" data-category="Todos">Todas as ofertas</button><button class="category" data-category="Carnes">Carnes</button><button class="category" data-category="Aves">Aves</button><button class="category" data-category="Embutidos">Embutidos</button><button class="category" data-category="Limpeza">Limpeza</button></div>
-<section><div class="section-title"><div><h2 data-copy="sectionTitle">Ofertas do fim de semana</h2><p data-copy="sectionText">Confira os produtos e preços do nosso cartaz promocional.</p></div><span class="count" id="count" role="status"></span></div><div class="products" id="products"></div></section>
+<section class="offer-browser" aria-labelledby="offer-section-title">
+  <div class="section-title">
+    <div><h2 id="offer-section-title" data-copy="sectionTitle">Ofertas do fim de semana</h2><p data-copy="sectionText">Confira os produtos e preços do nosso cartaz promocional.</p></div>
+    <span class="count" id="count" role="status"></span>
+  </div>
+  <div class="controls">
+    <div class="search"><input id="search" type="search" aria-label="Buscar ofertas" placeholder="Buscar uma oferta ou produto..."></div>
+    <select id="sort" aria-label="Ordenar ofertas"><option value="featured">Ofertas em destaque</option><option value="low">Menor preço</option><option value="high">Maior preço</option></select>
+    <div class="offer-search-actions"><button type="button" class="offer-clear" id="clear-offer-filters" hidden>Limpar filtros</button></div>
+  </div>
+  <div class="categories" id="category-list" role="group" aria-label="Categorias de ofertas"></div>
+  <div class="products" id="products"></div>
+</section>
 </div>
 </main>
 <footer><div class="footer-inner"><div class="brand"><div class="mark" data-copy="mark">S</div><div><div class="brand-name" data-copy="brand">Mercado Soder Ofertas</div><div class="brand-sub" data-copy="location">Mercado · Menino Deus</div></div></div><p data-copy="footerNote">Preços válidos de 11 a 13/12/2026, conforme disponibilidade.<br>Consulte a loja para confirmar estoque e condições.</p></div></footer>
@@ -423,7 +463,10 @@ body:has(.product-image-search[open]){overflow:hidden}
         <summary>Comparar preços entre lojas</summary>
         <ul id="offer-comparison-results"></ul>
       </details>
-      <a id="product-screen-share" class="offer-share" target="_blank" rel="noopener noreferrer">Compartilhar no WhatsApp</a>
+      <div class="share-actions">
+        <a id="product-screen-share" class="offer-share" target="_blank" rel="noopener noreferrer">Compartilhar no WhatsApp</a>
+        <button type="button" class="copy-link" id="copy-product-link">Copiar link</button>
+      </div>
     </div>
   </div>
 </dialog>
@@ -432,6 +475,9 @@ body:has(.product-image-search[open]){overflow:hidden}
   <p>Compartilhe o site do Mercado Soder pelo QR Code.</p>
   <img id="site-qr" src="./images/site-qr.png" width="240" height="240" alt="QR Code do site do Mercado Soder" loading="lazy">
   <button type="button" id="share-site-qr" class="primary">Compartilhar QR Code e link</button>
+  <div class="share-actions">
+    <button type="button" class="copy-link" id="copy-site-link">Copiar link do site</button>
+  </div>
   <div id="site-share-options" class="profile-share-options" hidden>
     <a id="site-qr-download" href="./images/site-qr.png" download="mercado-soder-qr.png">Baixar QR Code</a>
     <a id="site-url-whatsapp" target="_blank" rel="noopener noreferrer">Enviar link pelo WhatsApp</a>
@@ -516,6 +562,7 @@ const tabHours = new Map();
 let visitDate;
 const search = document.getElementById('search');
 const sort = document.getElementById('sort');
+const clearFilters = document.getElementById('clear-offer-filters');
 const categories = document.getElementById('category-list');
 const results = document.getElementById('products');
 const count = document.getElementById('count');
@@ -570,7 +617,8 @@ function searchText(value) {
 }
 
 function renderCategories() {
-  const names = [...new Set(current.products.map(product => product.category))];
+  const names = [...new Set(current.products.map(product => product.category).filter(Boolean))]
+    .sort((left, right) => left.localeCompare(right, 'pt-BR'));
   if (!names.includes(selectedCategory)) selectedCategory = '';
   categories.replaceChildren(...['', ...names].map(name => {
     const button = element('button', 'category', name || 'Todas as ofertas');
@@ -603,12 +651,50 @@ function offerValidity(store, product) {
   return product.noDate === true ? '' : store.copy.productNote;
 }
 
+function productLink(store, product) {
+  return new URL('./ofertas/' + store.storeId + '/' + product.offerId + '/', location.href).href;
+}
+
 function offerShareUrl(store, product) {
-  const link = new URL('./ofertas/' + store.storeId + '/' + product.offerId + '/', location.href);
+  const link = productLink(store, product);
   const message = [product.name + ' — ' + money.format(product.price) + ' / ' + product.unit,
-    'Mercado Soder · ' + store.storeName, offerValidity(store, product), link.href].filter(Boolean).join('\n');
+    'Mercado Soder · ' + store.storeName, offerValidity(store, product), link].filter(Boolean).join('\n');
   return 'https://wa.me/?text=' + encodeURIComponent(message);
 }
+
+function bindCopyLink(button) {
+  const actions = button.parentElement;
+  const status = element('span', 'share-copy-status');
+  status.setAttribute('role', 'status');
+  actions.append(status);
+  button.addEventListener('click', async () => {
+    const url = button.dataset.url;
+    if (!url) return;
+    actions.querySelector('.share-copy-field')?.remove();
+    status.textContent = '';
+    try {
+      await navigator.clipboard.writeText(url);
+      status.textContent = 'Link copiado.';
+    } catch {
+      const field = element('input', 'share-copy-field');
+      field.type = 'text';
+      field.readOnly = true;
+      field.value = url;
+      field.setAttribute('aria-label', 'Link para copiar');
+      actions.append(field);
+      field.focus();
+      field.select();
+      status.textContent = 'Copie o link selecionado.';
+    }
+  });
+  return status;
+}
+
+const copyProductButton = document.getElementById('copy-product-link');
+const copyProductStatus = bindCopyLink(copyProductButton);
+const copySiteButton = document.getElementById('copy-site-link');
+copySiteButton.dataset.url = document.querySelector('link[rel="canonical"]').href;
+bindCopyLink(copySiteButton);
 
 function showProduct(store, product, trigger) {
   const layout = document.getElementById('product-screen-layout');
@@ -616,6 +702,8 @@ function showProduct(store, product, trigger) {
   const image = displayImage(product);
   if (displayedOffer?.storeId !== store.storeId || displayedOffer.offerId !== product.offerId) {
     offerComparison.open = false;
+    copyProductStatus.textContent = '';
+    copyProductButton.parentElement.querySelector('.share-copy-field')?.remove();
   }
   displayedOffer = { storeId: store.storeId, offerId: product.offerId };
   if (trigger) offerTrigger = trigger;
@@ -634,6 +722,7 @@ function showProduct(store, product, trigger) {
   validity.textContent = offerValidity(store, product);
   validity.hidden = !validity.textContent;
   document.getElementById('product-screen-share').href = offerShareUrl(store, product);
+  copyProductButton.dataset.url = productLink(store, product);
   showComparison(store, product);
   if (!productScreen.open) {
     productScreen.scrollTop = 0;
@@ -674,11 +763,14 @@ productScreen.addEventListener('close', () => {
 });
 
 function renderProducts() {
-  const query = searchText(search.value);
-  const list = current.products.filter(product =>
-    (!selectedCategory || product.category === selectedCategory)
-    && (!query || searchText(product.name).includes(query))
-  );
+  const query = searchText(search.value).split(' ').filter(Boolean);
+  clearFilters.hidden = !query.length && !selectedCategory && sort.value === 'featured';
+  const list = current.products.filter(product => {
+    if (selectedCategory && product.category !== selectedCategory) return false;
+    if (!query.length) return true;
+    const keywords = searchText([product.name, product.category].join(' '));
+    return query.every(term => keywords.includes(term));
+  });
   if (sort.value === 'low') list.sort((left, right) => left.price - right.price);
   if (sort.value === 'high') list.sort((left, right) => right.price - left.price);
   if (sort.value === 'featured') {
@@ -692,19 +784,25 @@ function renderProducts() {
     const featured = product.featured === true;
     card.classList.toggle('featured', featured);
     const photo = element('div', 'photo');
+    const info = element('div', 'info');
+    const badge = featured ? element('span', 'tag featured', 'Destaque')
+      : current.copy.offerBadge ? element('span', 'tag', current.copy.offerBadge) : null;
     const source = displayImage(product);
     if (source) {
+      card.classList.add('has-image');
       const image = document.createElement('img');
       image.src = source;
       image.alt = product.name;
       image.loading = index === 0 ? 'eager' : 'lazy';
       image.decoding = 'async';
-      image.addEventListener('error', () => image.remove(), { once: true });
+      image.addEventListener('error', () => {
+        card.classList.remove('has-image');
+        if (badge) info.prepend(badge);
+        photo.remove();
+      }, { once: true });
       photo.append(image);
     }
-    if (featured) photo.append(element('span', 'tag featured', 'Destaque'));
-    else if (current.copy.offerBadge) photo.append(element('span', 'tag', current.copy.offerBadge));
-    const info = element('div', 'info');
+    if (badge) (source ? photo : info).append(badge);
     const price = element('div', 'price-line');
     price.append(element('span', 'price', money.format(product.price)), element('span', 'unit', '/ ' + product.unit));
     const open = element('button', 'offer-open', product.name);
@@ -719,18 +817,29 @@ function renderProducts() {
     info.append(price);
     const validity = offerValidity(store, product);
     if (validity) info.append(element('div', 'note', validity));
-    if (product.desc) info.insertBefore(element('div', 'desc', product.desc), price);
+    if (product.desc) info.append(element('div', 'desc', product.desc));
     const share = element('a', 'offer-share', 'Compartilhar no WhatsApp');
     share.href = offerShareUrl(store, product);
     share.target = '_blank';
     share.rel = 'noopener noreferrer';
     share.setAttribute('aria-label', 'Compartilhar ' + product.name + ' no WhatsApp');
-    info.append(share);
-    card.append(photo, info);
+    const copy = element('button', 'copy-link', 'Copiar link');
+    copy.type = 'button';
+    copy.dataset.url = productLink(store, product);
+    copy.setAttribute('aria-label', 'Copiar link de ' + product.name);
+    const actions = element('div', 'share-actions');
+    actions.append(share, copy);
+    bindCopyLink(copy);
+    info.append(actions);
+    if (source) card.append(photo);
+    card.append(info);
     return card;
   }));
   if (!list.length) {
-    results.append(element('div', 'empty', 'Nenhuma oferta encontrada. Tente outro produto ou categoria.'));
+    const message = current.products.length
+      ? 'Nenhuma oferta encontrada. Ajuste a busca ou limpe os filtros.'
+      : 'Esta loja ainda não tem ofertas na vitrine.';
+    results.append(element('div', 'empty', message));
   }
 }
 
@@ -934,6 +1043,14 @@ window.soderStorefront = {
 
 search.addEventListener('input', renderProducts);
 sort.addEventListener('change', renderProducts);
+clearFilters.addEventListener('click', () => {
+  search.value = '';
+  selectedCategory = '';
+  sort.value = 'featured';
+  renderCategories();
+  renderProducts();
+  search.focus();
+});
 setInterval(refreshHours, 15000);
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) refreshHours();
