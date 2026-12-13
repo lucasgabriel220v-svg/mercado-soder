@@ -324,7 +324,11 @@ body:has(.product-image-search[open]){overflow:hidden}
     </fieldset>
     <fieldset>
       <legend>Validade das ofertas desta loja</legend>
-      <div class="editor-grid">
+      <label class="featured-choice">
+        <input id="promotion-no-date" type="checkbox" aria-controls="promotion-date-fields">
+        Sem data de validade
+      </label>
+      <div id="promotion-date-fields" class="editor-grid">
         <label>Início <input id="promotion-start" type="date" min="1900-01-01" max="9999-12-31"></label>
         <label>Fim <input id="promotion-end" type="date" min="1900-01-01" max="9999-12-31"></label>
       </div>
@@ -539,10 +543,14 @@ function displayImage(product) {
   return safeImage(product.img);
 }
 
+function offerValidity(store, product) {
+  return product.noDate === true ? '' : store.copy.productNote;
+}
+
 function offerShareUrl(store, product) {
   const link = new URL('./ofertas/' + store.storeId + '/' + product.offerId + '/', location.href);
   const message = [product.name + ' — ' + money.format(product.price) + ' / ' + product.unit,
-    'Mercado Soder · ' + store.storeName, store.copy.productNote, link.href].filter(Boolean).join('\n');
+    'Mercado Soder · ' + store.storeName, offerValidity(store, product), link.href].filter(Boolean).join('\n');
   return 'https://wa.me/?text=' + encodeURIComponent(message);
 }
 
@@ -564,8 +572,8 @@ function showProduct(store, product, trigger) {
   description.textContent = product.desc;
   description.hidden = !product.desc;
   const validity = document.getElementById('product-screen-validity');
-  validity.textContent = store.copy.productNote;
-  validity.hidden = !store.copy.productNote;
+  validity.textContent = offerValidity(store, product);
+  validity.hidden = !validity.textContent;
   document.getElementById('product-screen-share').href = offerShareUrl(store, product);
   if (!productScreen.open) {
     productScreen.scrollTop = 0;
@@ -627,7 +635,9 @@ function renderProducts() {
     title.append(open);
     info.append(element('div', 'cat', product.category), title);
     if (product.sponsored === true) info.append(element('span', 'tag sponsored', 'Patrocinado'));
-    info.append(price, element('div', 'note', current.copy.productNote));
+    info.append(price);
+    const validity = offerValidity(store, product);
+    if (validity) info.append(element('div', 'note', validity));
     if (product.desc) info.insertBefore(element('div', 'desc', product.desc), price);
     const share = element('a', 'offer-share', 'Compartilhar no WhatsApp');
     share.href = offerShareUrl(store, product);
@@ -804,8 +814,8 @@ window.soderStorefront = {
 search.addEventListener('input', renderProducts);
 sort.addEventListener('change', renderProducts);
 </script>
-<script type="module" src="./offer-notifications.js?v=2"></script>
-<script type="module" src="./storefront-admin.js?v=21"></script>
+<script type="module" src="./offer-notifications.js?v=3"></script>
+<script type="module" src="./storefront-admin.js?v=22"></script>
 <script type="module" src="./site-share.js?v=1"></script>
 <script type="module" src="./site-analytics.js?v=1"></script>
 </body>

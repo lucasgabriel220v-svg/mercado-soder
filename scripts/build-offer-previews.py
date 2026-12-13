@@ -66,7 +66,8 @@ def visible_offers(catalog):
             offer_id = product.get('offerId', '')
             if not SAFE_OFFER.fullmatch(offer_id):
                 offer_id = 'oferta-' + str(index + 1)
-            yield store_id, offer_id, store_name, note, product
+            offer_note = '' if product.get('noDate') is True else note
+            yield store_id, offer_id, store_name, offer_note, product
 
 
 def make_image(product, page, base_url):

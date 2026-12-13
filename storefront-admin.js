@@ -51,6 +51,8 @@ const storeAddress = byId('store-address');
 const storeHours = byId('store-hours');
 const productList = byId('editor-products');
 const categoryList = byId('offer-categories');
+const noPromotionDate = byId('promotion-no-date');
+const promotionDates = byId('promotion-date-fields');
 const promotionStart = byId('promotion-start');
 const promotionEnd = byId('promotion-end');
 const previousValidity = byId('previous-validity');
@@ -158,7 +160,18 @@ function updatePromotionCopy(copy, start, end) {
   };
 }
 
+function clearPromotionCopy(copy) {
+  return {
+    ...copy,
+    validityDays: '',
+    validityMonth: '',
+    productNote: '',
+    footerNote: footerWithoutDates(copy.footerNote).trim()
+  };
+}
+
 function readPeriod() {
+  if (noPromotionDate.checked) return;
   const start = promotionStart.value;
   const end = promotionEnd.value;
   if (!start && !end && !promotionStart.required) return;
@@ -238,6 +251,12 @@ function addProduct(product = {}, focus = false) {
   sponsored.type = 'checkbox';
   sponsored.checked = product.sponsored === true;
   sponsoredLabel.append(sponsored, 'Marcar como patrocinada');
+  const noDateLabel = document.createElement('label');
+  noDateLabel.className = 'featured-choice';
+  const noDate = document.createElement('input');
+  noDate.type = 'checkbox';
+  noDate.checked = product.noDate === true;
+  noDateLabel.append(noDate, 'Sem data de validade para este produto');
   const source = labeledField('Cole o link HTTPS ou a imagem', 'img', '', 'text', 4000);
   source.input.inputMode = 'url';
   source.input.placeholder = 'https://…';
@@ -358,7 +377,7 @@ function addProduct(product = {}, focus = false) {
   photoActions.append(removeImage);
   actions.append(preview, imageSearch, remove);
   photos.append(photoSummary, photoFields, photoActions);
-  card.append(legend, grid, featuredLabel, sponsoredLabel, actions, photos, photoStatus);
+  card.append(legend, grid, noDateLabel, featuredLabel, sponsoredLabel, actions, photos, photoStatus);
   refreshPreview();
   card.readOffer = () => {
     if (loading) throw new Error('Aguarde o processamento das fotos.');
@@ -372,7 +391,10 @@ function addProduct(product = {}, focus = false) {
       const input = inputs[key];
       values[key] = key === 'price' ? input.valueAsNumber : input.value.trim();
     }
-    return { ...values, offerId, img: image, featured: featured.checked, sponsored: sponsored.checked };
+    return {
+      ...values, offerId, img: image, featured: featured.checked, sponsored: sponsored.checked,
+      ...(noDate.checked && { noDate: true })
+    };
   };
   productList.append(card);
   if (focus) inputs.name.focus();
@@ -381,6 +403,21 @@ function addProduct(product = {}, focus = false) {
 function storePeriod(store) {
   const defaultDates = dateCopyFields.every(key => store.copy[key] === view.initial.copy[key]);
   return store.period ?? (defaultDates ? view.initial.period : undefined);
+}
+
+function hasLegacyValidity(store) {
+  return Boolean(store && !storePeriod(store) && dateCopyFields.some(key => store.copy[key]));
+}
+
+function syncPromotionDates() {
+  const store = drafts[activeStore]?.content;
+  const showDates = Boolean(store && !noPromotionDate.checked);
+  const legacy = hasLegacyValidity(store);
+  promotionDates.hidden = !showDates;
+  promotionStart.disabled = promotionEnd.disabled = publishing || !showDates;
+  promotionStart.required = promotionEnd.required = showDates && !legacy;
+  previousValidity.hidden = !showDates || !legacy || !store.copy.productNote;
+  previousValidity.textContent = previousValidity.hidden ? '' : store.copy.productNote;
 }
 
 function updateStoreTab() {
@@ -421,6 +458,7 @@ function storeDraft() {
     visible: storeVisible.checked,
     address: storeAddress.value,
     hours: storeHours.value,
+    noDate: noPromotionDate.checked,
     start: promotionStart.value,
     end: promotionEnd.value,
     notesOpen: copyList.parentElement.open,
@@ -435,8 +473,9 @@ function selectStore(index) {
   storeName.required = index >= 0;
   if (index < 0) {
     activeStore = -1;
-    promotionStart.required = promotionEnd.required = false;
+    noPromotionDate.checked = true;
     promotionStart.value = promotionEnd.value = '';
+    syncPromotionDates();
     copyList.replaceChildren();
     productList.replaceChildren();
     return;
@@ -450,11 +489,10 @@ function selectStore(index) {
   storeVisible.checked = fields?.visible ?? content.visible;
   storeAddress.value = fields?.address ?? content.address ?? '';
   storeHours.value = fields?.hours ?? content.hours ?? '';
+  noPromotionDate.checked = fields?.noDate ?? (!period && !hasLegacyValidity(content));
   promotionStart.value = fields?.start ?? period?.start ?? '';
   promotionEnd.value = fields?.end ?? period?.end ?? '';
-  promotionStart.required = promotionEnd.required = Boolean(period);
-  previousValidity.hidden = Boolean(period) || !content.copy.productNote;
-  previousValidity.textContent = content.copy.productNote;
+  syncPromotionDates();
   copyList.replaceChildren(...(fields?.copy ?? []));
   productList.replaceChildren(...(fields?.products ?? []));
   copyList.parentElement.open = fields?.notesOpen ?? false;
@@ -486,7 +524,8 @@ function readStoreDraft() {
     [input.name, input.value.trim()]
   )) };
   const period = readPeriod();
-  if (period) copy = updatePromotionCopy(copy, period.start, period.end);
+  if (noPromotionDate.checked) copy = clearPromotionCopy(copy);
+  else if (period) copy = updatePromotionCopy(copy, period.start, period.end);
   const products = [...productList.children].map(card => card.readOffer());
   return validateStore({
     storeId: drafts[activeStore].content.storeId,
@@ -516,7 +555,7 @@ async function openEditor() {
     editor.hidden = false;
     editStatus.textContent = '';
     editor.scrollIntoView({ block: 'start' });
-    (drafts.length ? promotionStart : addStore).focus({ preventScroll: true });
+    (drafts.length ? noPromotionDate : addStore).focus({ preventScroll: true });
   } catch {
     if (authorized && attempt === editorAttempt) {
       accountStatus.textContent = 'Não foi possível carregar o editor. Tente novamente.';
@@ -541,6 +580,7 @@ function closeEditor() {
 function setPublishing(value) {
   publishing = value;
   for (const field of form.querySelectorAll('button, input, textarea')) field.disabled = value;
+  syncPromotionDates();
   saveButton.textContent = value ? 'Salvando…' : 'Salvar e publicar';
   signOutButton.disabled = value;
   editButton.disabled = value;
@@ -586,10 +626,7 @@ form.addEventListener('submit', async event => {
     view.display(content);
     if (attempt === editorAttempt) {
       for (const [index, store] of stores.entries()) drafts[index].content = store;
-      if (stores[activeStore]?.period) {
-        promotionStart.required = promotionEnd.required = true;
-        previousValidity.hidden = true;
-      }
+      syncPromotionDates();
       editStatus.textContent = 'Alterações salvas e publicadas.';
     }
   } catch (error) {
@@ -603,6 +640,7 @@ form.addEventListener('submit', async event => {
   }
 });
 
+noPromotionDate.addEventListener('change', syncPromotionDates);
 promotionStart.addEventListener('change', () => {
   if (!promotionEnd.value) promotionEnd.value = promotionStart.value;
 });
