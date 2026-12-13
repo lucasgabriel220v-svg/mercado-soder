@@ -47,14 +47,26 @@ footer{background:#173f32;color:#f7f4e9;padding:28px 24px}.footer-inner{max-widt
 
 [hidden]{display:none!important}
 .account{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.account button,.editor button{font:inherit;font-weight:700;padding:9px 12px;border:1px solid #34644d;border-radius:8px;background:#fffdf8;color:#173f32}
+.account button,.editor button,.editor .image-link{font:inherit;font-weight:700;padding:9px 12px;border:1px solid #34644d;border-radius:8px;background:#fffdf8;color:#173f32}
+.editor .image-link{text-decoration:none}
 .account .primary,.editor .primary{background:#173f32;color:#fff}
 .account-status{font-size:12px;color:#5b685f}
 .header{flex-wrap:wrap;gap:12px}
 [data-copy="headline"],[data-copy="footerNote"]{white-space:pre-line}
 .editor{border:1px solid #dcd8c9;background:#fffdf8;color:#1d2923;border-radius:16px;padding:22px;margin:0 0 24px}
 .editor h2,.editor h3{margin:0 0 14px}
-.editor-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+.editor-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px}
+.editor h3{margin-top:20px}
+.editor details summary{color:#173f32;cursor:pointer;font-weight:700}
+.editor-options{margin-top:16px}
+.editor-options > .editor-grid{margin-top:12px}
+.offer-photos{margin-top:12px}
+.offer-photos .editor-grid{margin-top:12px}
+.editor-publish{position:sticky;bottom:0;z-index:1;padding:12px 0;background:#fffdf8;border-top:1px solid #dcd8c9}
+.editor-publish .editor-actions{margin-top:0}
+#editor-status{font-size:13px}
+#editor-status:empty{display:none}
+.editor-help{font-size:13px;color:#5b685f}
 .editor label{display:grid;gap:5px;font-size:13px;font-weight:700}
 .editor input,.editor textarea{width:100%;min-width:0;border:1px solid #b5bdb2;border-radius:6px;padding:8px;font:inherit;background:white;color:#182a21}
 .editor textarea{min-height:70px;resize:vertical}
@@ -99,16 +111,30 @@ footer{background:#173f32;color:#f7f4e9;padding:28px 24px}.footer-inner{max-widt
 <section id="storefront-editor" class="editor" aria-labelledby="editor-title" hidden>
   <h2 id="editor-title">Editar Mercado Soder</h2>
   <form id="editor-form">
-    <div id="editor-copy" class="editor-grid"></div>
+    <fieldset>
+      <legend>Validade de todas as ofertas</legend>
+      <div class="editor-grid">
+        <label>Início <input id="promotion-start" type="date" min="1900-01-01" max="9999-12-31"></label>
+        <label>Fim <input id="promotion-end" type="date" min="1900-01-01" max="9999-12-31"></label>
+      </div>
+      <p id="previous-validity" class="editor-help" hidden></p>
+    </fieldset>
+    <details class="editor-options">
+      <summary>Textos da vitrine</summary>
+      <div id="editor-copy" class="editor-grid"></div>
+    </details>
     <h3>Produtos e ofertas</h3>
+    <datalist id="offer-categories"></datalist>
     <div id="editor-products"></div>
-    <div class="editor-actions">
-      <button type="button" id="add-offer">Adicionar produto</button>
-      <button type="submit" id="publish-storefront" class="primary">Publicar alterações</button>
-      <button type="button" id="close-editor">Fechar</button>
+    <div class="editor-publish">
+      <div class="editor-actions">
+        <button type="button" id="add-offer">Adicionar produto</button>
+        <button type="submit" id="publish-storefront" class="primary">Salvar e publicar</button>
+        <button type="button" id="close-editor">Fechar</button>
+      </div>
+      <p id="editor-status" role="status"></p>
     </div>
   </form>
-  <p id="editor-status" role="status"></p>
 </section>
 <section class="hero"><div><div class="eyebrow" data-copy="eyebrow">Ofertas da semana</div><h1 data-copy="headline">Preço bom é<br>no Mercado Soder.</h1><p data-copy="heroText">Veja as promoções disponíveis, confira os preços e escolha seus produtos favoritos. As ofertas estão organizadas para facilitar sua consulta.</p></div><div class="validity"><span>Promoção válida</span><strong data-copy="validityDays">11 a 13</strong><span data-copy="validityMonth">De dezembro de 2026</span></div></section>
 <div class="controls"><div class="search"><input id="search" type="search" placeholder="Buscar uma oferta ou produto..."></div><select id="sort" aria-label="Ordenar ofertas"><option value="featured">Ofertas em destaque</option><option value="low">Menor preço</option><option value="high">Maior preço</option></select></div>
@@ -229,10 +255,10 @@ function renderProducts() {
     info.append(
       element('div', 'cat', product.category),
       element('h3', '', product.name),
-      element('div', 'desc', product.desc),
       price,
       element('div', 'note', current.copy.productNote)
     );
+    if (product.desc) info.insertBefore(element('div', 'desc', product.desc), price);
     card.append(photo, info);
     return card;
   }));
@@ -261,7 +287,7 @@ window.soderStorefront = {
   "productNote": "Validade nos cartões",
   "footerNote": "Informações do rodapé"
 },
-  initial: { copy: initialCopy, products: initialProducts },
+  initial: { copy: initialCopy, products: initialProducts, period: { start: '2026-12-11', end: '2026-12-13' } },
   safeImage,
   displayImage,
   display(content) {
@@ -280,6 +306,6 @@ search.addEventListener('input', renderProducts);
 sort.addEventListener('change', renderProducts);
 window.soderStorefront.display(current);
 </script>
-<script type="module" src="./storefront-admin.js?v=4"></script>
+<script type="module" src="./storefront-admin.js?v=5"></script>
 </body>
 </html>

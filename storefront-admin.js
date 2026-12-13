@@ -39,6 +39,10 @@ const grantButton = byId('grant-access');
 const members = collection(database, 'editors');
 const form = byId('editor-form');
 const productList = byId('editor-products');
+const categoryList = byId('offer-categories');
+const promotionStart = byId('promotion-start');
+const promotionEnd = byId('promotion-end');
+const previousValidity = byId('previous-validity');
 const copyList = byId('editor-copy');
 const editStatus = byId('editor-status');
 const saveButton = byId('publish-storefront');
@@ -46,11 +50,15 @@ const addButton = byId('add-offer');
 const closeButton = byId('close-editor');
 const productFields = {
   name: ['Produto', 100],
-  category: ['Categoria', 60],
-  desc: ['Descrição ou medida', 160],
   price: ['Preço em R$', 12],
-  unit: ['Unidade', 25]
+  unit: ['Unidade (kg, unid. etc.)', 25],
+  category: ['Categoria', 60],
+  desc: ['Descrição (opcional)', 160]
 };
+const dateCopyFields = ['validityDays', 'validityMonth', 'productNote'];
+const dateFormat = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'long', timeZone: 'UTC' });
+const monthFormat = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+const numericDateFormat = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeZone: 'UTC' });
 const maximumProducts = 80;
 const contentLimit = 850000;
 
@@ -61,6 +69,7 @@ let permissionBusy = false;
 let stopOwnPermission = () => {};
 let stopPermissionList = () => {};
 let draftRevision = 0;
+let previousCopy = view.initial.copy;
 let loginAttempt = 0;
 let editorAttempt = 0;
 let publishing = false;
@@ -84,7 +93,7 @@ function validate(content) {
   for (const product of content.products) {
     const textFields = Object.keys(productFields).filter(key => key !== 'price');
     if (!product || textFields.some(key =>
-      typeof product[key] !== 'string' || !product[key].trim()
+      typeof product[key] !== 'string' || (key !== 'desc' && !product[key].trim())
       || product[key].length > productFields[key][1]
     ) || !Number.isFinite(product.price) || product.price < 0 || product.price > 999999
       || typeof product.img !== 'string' || (product.img && !view.safeImage(product.img))) {
@@ -92,6 +101,45 @@ function validate(content) {
     }
   }
   return content;
+}
+
+function dateOnly(value) {
+  return new Date(value + 'T00:00:00Z');
+}
+
+function footerWithoutDates(value) {
+  return value.replace(/^Preços válidos (?:de |em )[^\n]*, conforme disponibilidade\.\n?/iu, '');
+}
+
+function updatePromotionCopy(copy, start, end) {
+  const first = dateOnly(start);
+  const last = dateOnly(end);
+  const sameDay = start === end;
+  const sameMonth = start.slice(0, 7) === end.slice(0, 7);
+  const days = sameDay ? String(first.getUTCDate()) : first.getUTCDate() + ' a ' + last.getUTCDate();
+  const range = sameDay ? dateFormat.format(first)
+    : sameMonth ? days + ' de ' + monthFormat.format(last)
+    : dateFormat.format(first) + ' a ' + dateFormat.format(last);
+  const numericRange = sameDay ? numericDateFormat.format(first)
+    : numericDateFormat.format(first) + ' a ' + numericDateFormat.format(last);
+  const footer = footerWithoutDates(copy.footerNote).trim();
+  return {
+    ...copy,
+    validityDays: sameMonth ? days : range,
+    validityMonth: sameMonth ? 'De ' + monthFormat.format(first) : '',
+    productNote: 'Oferta válida ' + (sameDay ? 'em ' : 'de ') + range,
+    footerNote: ['Preços válidos ' + (sameDay ? 'em ' : 'de ') + numericRange + ', conforme disponibilidade.', footer]
+      .filter(Boolean).join('\n')
+  };
+}
+
+function readPeriod() {
+  const start = promotionStart.value;
+  const end = promotionEnd.value;
+  if (!start && !end && !promotionStart.required) return;
+  if (!start || !end) throw new Error('Informe as datas de início e fim da promoção.');
+  if (end < start) throw new Error('A data final deve ser igual ou posterior à inicial.');
+  return { start, end };
 }
 
 function readSnapshot(snapshot) {
@@ -125,7 +173,7 @@ function labeledField(labelText, key, value, type, limit) {
   return { label, input };
 }
 
-function addProduct(product = {}) {
+function addProduct(product = {}, focus = false) {
   if (productList.children.length >= maximumProducts) {
     editStatus.textContent = 'A vitrine aceita até 80 produtos.';
     return;
@@ -135,16 +183,22 @@ function addProduct(product = {}) {
   legend.textContent = product.name || 'Novo produto';
   const grid = document.createElement('div');
   grid.className = 'editor-grid';
+  const inputs = {};
   for (const [key, [label, limit]] of Object.entries(productFields)) {
-    const field = labeledField(label, key, product[key] ?? '', key === 'price' ? 'number' : 'text', limit);
-    field.input.required = true;
+    const value = product[key] ?? (key === 'unit' ? 'unid.' : '');
+    const field = labeledField(label, key, value, key === 'price' ? 'number' : 'text', limit);
+    inputs[key] = field.input;
+    field.input.required = key !== 'desc';
     grid.append(field.label);
   }
-  const source = labeledField('Link HTTPS da foto (opcional)', 'img', '', 'url', 2000);
+  inputs.category.setAttribute('list', categoryList.id);
+  const source = labeledField('Cole o link HTTPS ou a imagem', 'img', '', 'text', 4000);
+  source.input.inputMode = 'url';
+  source.input.placeholder = 'https://…';
   let image = view.displayImage?.(product) ?? view.safeImage(product.img);
   if (image.startsWith('https://')) source.input.value = image;
   const fileLabel = document.createElement('label');
-  fileLabel.textContent = 'Enviar foto';
+  fileLabel.textContent = 'Escolher arquivo';
   const file = document.createElement('input');
   file.type = 'file';
   file.accept = 'image/jpeg,image/png,image/webp';
@@ -152,22 +206,34 @@ function addProduct(product = {}) {
   const preview = document.createElement('img');
   preview.className = 'editor-preview';
   preview.alt = 'Prévia da foto';
+  const photoStatus = document.createElement('p');
+  photoStatus.className = 'editor-help';
+  photoStatus.setAttribute('role', 'status');
+  const removeImage = document.createElement('button');
+  removeImage.type = 'button';
+  removeImage.textContent = 'Remover foto';
   function refreshPreview() {
     const url = view.safeImage(image);
+    removeImage.hidden = !image;
     preview.hidden = !url;
     if (url) preview.src = url;
     else preview.removeAttribute('src');
   }
   source.input.addEventListener('input', () => {
     image = source.input.value.trim();
+    photoStatus.textContent = '';
     refreshPreview();
   });
+  preview.addEventListener('error', () => {
+    preview.hidden = true;
+    photoStatus.textContent = 'A foto não abriu. Confira o link ou envie um arquivo.';
+  });
   let loading = false;
-  file.addEventListener('change', async () => {
-    if (!file.files.length) return;
-    const upload = file.files[0];
+  async function loadPhoto(upload) {
+    if (loading || publishing) return;
     loading = true;
-    file.disabled = true;
+    file.disabled = source.input.disabled = removeImage.disabled = true;
+    photoStatus.textContent = 'Preparando foto…';
     try {
       if (!['image/jpeg', 'image/png', 'image/webp'].includes(upload.type) || upload.size > 10000000) {
         throw new Error('Envie uma foto JPG, PNG ou WebP com até 10 MB.');
@@ -185,55 +251,91 @@ function addProduct(product = {}) {
       image = canvas.toDataURL('image/jpeg', 0.68);
       source.input.value = '';
       refreshPreview();
-      editStatus.textContent = '';
+      photoStatus.textContent = 'Foto pronta para salvar.';
     } catch (error) {
-      editStatus.textContent = error.message || 'Não foi possível abrir a foto.';
+      photoStatus.textContent = error.message || 'Não foi possível abrir a foto.';
     } finally {
-      file.disabled = publishing;
+      file.disabled = source.input.disabled = removeImage.disabled = publishing;
       file.value = '';
       loading = false;
     }
+  }
+  file.addEventListener('change', () => {
+    if (file.files.length) loadPhoto(file.files[0]);
+  });
+  source.input.addEventListener('paste', event => {
+    const upload = [...event.clipboardData.files].find(file => file.type.startsWith('image/'));
+    if (!upload) return;
+    event.preventDefault();
+    loadPhoto(upload);
   });
   const remove = document.createElement('button');
   remove.type = 'button';
   remove.textContent = 'Remover produto';
   remove.addEventListener('click', () => card.remove());
-  const removeImage = document.createElement('button');
-  removeImage.type = 'button';
-  removeImage.textContent = 'Remover foto';
   removeImage.addEventListener('click', () => {
     image = '';
     source.input.value = '';
+    photoStatus.textContent = '';
     refreshPreview();
   });
   const actions = document.createElement('div');
   actions.className = 'editor-actions';
-  actions.append(preview, removeImage, remove);
-  grid.append(source.label, fileLabel);
+  const photos = document.createElement('details');
+  photos.className = 'offer-photos';
+  const photoSummary = document.createElement('summary');
+  photoSummary.textContent = 'Adicionar ou trocar foto';
+  const google = document.createElement('a');
+  google.className = 'image-link';
+  google.target = '_blank';
+  google.rel = 'noopener noreferrer';
+  google.textContent = 'Pesquisar no Google Imagens';
+  function updateProductName() {
+    const name = inputs.name.value.trim();
+    legend.textContent = name || 'Novo produto';
+    const query = new URLSearchParams({ q: name, udm: '2', hl: 'pt-BR' });
+    google.href = 'https://www.google.com/search?' + query;
+  }
+  inputs.name.addEventListener('input', updateProductName);
+  updateProductName();
+  actions.append(preview, google, remove);
+  const photoFields = document.createElement('div');
+  photoFields.className = 'editor-grid';
+  photoFields.append(source.label, fileLabel);
   const ownImages = view.initial.products.map(example => ({
     title: example.name,
     url: view.safeImage(example.img)
   }));
-  const imageSearch = createImageSearch(() => card.querySelector('[name="name"]').value, ownImages, result => {
+  const imageSearch = createImageSearch(() => inputs.name.value, ownImages, result => {
     if (publishing || loading || !authorized) return false;
     image = result.url;
     source.input.value = image.startsWith('https://') ? image : '';
     refreshPreview();
-    editStatus.textContent = 'Foto selecionada. Publique a vitrine para exibi-la.';
+    photoStatus.textContent = 'Foto pronta para salvar.';
     return true;
   });
-  card.append(legend, grid, actions, imageSearch);
+  const photoActions = document.createElement('div');
+  photoActions.className = 'editor-actions';
+  photoActions.append(removeImage);
+  photos.append(photoSummary, photoFields, photoActions, imageSearch);
+  card.append(legend, grid, actions, photos, photoStatus);
   refreshPreview();
   card.readOffer = () => {
     if (loading) throw new Error('Aguarde o processamento das fotos.');
+    if (image && !view.safeImage(image)) {
+      photos.open = true;
+      source.input.focus();
+      throw new Error('Cole um link HTTPS direto para a foto de ' + inputs.name.value.trim() + '.');
+    }
     const values = {};
     for (const key of Object.keys(productFields)) {
-      const input = card.querySelector('[name="' + key + '"]');
+      const input = inputs[key];
       values[key] = key === 'price' ? input.valueAsNumber : input.value.trim();
     }
     return { ...values, img: image };
   };
   productList.append(card);
+  if (focus) inputs.name.focus();
 }
 
 async function openEditor() {
@@ -244,19 +346,37 @@ async function openEditor() {
     const { content, revision } = readSnapshot(await getDocFromServer(storefront));
     if (!authorized || attempt !== editorAttempt) return;
     draftRevision = revision;
+    previousCopy = content.copy;
+    const defaultDates = dateCopyFields.every(key => content.copy[key] === view.initial.copy[key]);
+    const period = content.period ?? (defaultDates ? view.initial.period : undefined);
+    promotionStart.value = period?.start ?? '';
+    promotionEnd.value = period?.end ?? '';
+    promotionStart.required = promotionEnd.required = Boolean(period);
+    previousValidity.hidden = Boolean(period) || !content.copy.productNote;
+    previousValidity.textContent = content.copy.productNote;
+    categoryList.replaceChildren(...[...new Set(content.products.map(product => product.category))].map(name => {
+      const option = document.createElement('option');
+      option.value = name;
+      return option;
+    }));
     copyList.replaceChildren();
+    copyList.parentElement.open = false;
     for (const [key, label] of Object.entries(view.fields)) {
+      if (dateCopyFields.includes(key)) continue;
       const compact = ['mark', 'pageTitle', 'offerBadge', 'searchPlaceholder'].includes(key);
-      const field = labeledField(label, key, content.copy[key], compact ? 'text' : 'textarea', key === 'mark' ? 3 : 500);
+      const value = key === 'footerNote' && period
+        ? footerWithoutDates(content.copy[key])
+        : content.copy[key];
+      const field = labeledField(label, key, value, compact ? 'text' : 'textarea', key === 'mark' ? 3 : 500);
       field.input.required = key === 'mark' || key === 'pageTitle';
       copyList.append(field.label);
     }
     productList.replaceChildren();
-    content.products.forEach(addProduct);
+    content.products.forEach(product => addProduct(product));
     editor.hidden = false;
     editStatus.textContent = '';
     editor.scrollIntoView({ block: 'start' });
-    copyList.querySelector('input, textarea').focus({ preventScroll: true });
+    promotionStart.focus({ preventScroll: true });
   } catch {
     if (authorized && attempt === editorAttempt) {
       accountStatus.textContent = 'Não foi possível carregar o editor. Tente novamente.';
@@ -278,7 +398,7 @@ function closeEditor() {
 function setPublishing(value) {
   publishing = value;
   for (const field of form.querySelectorAll('button, input, textarea')) field.disabled = value;
-  saveButton.textContent = value ? 'Publicando…' : 'Publicar alterações';
+  saveButton.textContent = value ? 'Salvando…' : 'Salvar e publicar';
   signOutButton.disabled = value;
   editButton.disabled = value;
 }
@@ -289,11 +409,13 @@ form.addEventListener('submit', async event => {
   const attempt = editorAttempt;
   const revision = draftRevision;
   try {
-    const copy = Object.fromEntries([...copyList.querySelectorAll('input, textarea')].map(input =>
+    let copy = { ...previousCopy, ...Object.fromEntries([...copyList.querySelectorAll('input, textarea')].map(input =>
       [input.name, input.value.trim()]
-    ));
+    )) };
+    const period = readPeriod();
+    if (period) copy = updatePromotionCopy(copy, period.start, period.end);
     const products = [...productList.children].map(card => card.readOffer());
-    const content = validate({ copy, products });
+    const content = validate({ copy, products, ...(period && { period }) });
     const payload = JSON.stringify(content);
     if (new TextEncoder().encode(payload).length > contentLimit) {
       throw new Error('As fotos ultrapassaram o limite da vitrine. Remova algumas ou use links HTTPS.');
@@ -308,8 +430,15 @@ form.addEventListener('submit', async event => {
       transaction.set(storefront, { content: payload, revision: revision + 1 });
     });
     draftRevision = revision + 1;
+    previousCopy = copy;
     view.display(content);
-    if (attempt === editorAttempt) editStatus.textContent = 'Alterações publicadas.';
+    if (attempt === editorAttempt) {
+      if (period) {
+        promotionStart.required = promotionEnd.required = true;
+        previousValidity.hidden = true;
+      }
+      editStatus.textContent = 'Alterações salvas e publicadas.';
+    }
   } catch (error) {
     if (attempt === editorAttempt) {
       editStatus.textContent = error.code
@@ -317,11 +446,14 @@ form.addEventListener('submit', async event => {
         : error.message;
     }
   } finally {
-    setPublishing(false);
+    if (publishing) setPublishing(false);
   }
 });
 
-addButton.addEventListener('click', () => addProduct());
+promotionStart.addEventListener('change', () => {
+  if (!promotionEnd.value) promotionEnd.value = promotionStart.value;
+});
+addButton.addEventListener('click', () => addProduct({}, true));
 closeButton.addEventListener('click', closeEditor);
 editButton.addEventListener('click', () => {
   if (authorized && editor.hidden) openEditor();
