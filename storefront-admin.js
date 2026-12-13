@@ -192,6 +192,12 @@ function addProduct(product = {}, focus = false) {
     grid.append(field.label);
   }
   inputs.category.setAttribute('list', categoryList.id);
+  const featuredLabel = document.createElement('label');
+  featuredLabel.className = 'featured-choice';
+  const featured = document.createElement('input');
+  featured.type = 'checkbox';
+  featured.checked = product.featured === true;
+  featuredLabel.append(featured, 'Destacar promoção');
   const source = labeledField('Cole o link HTTPS ou a imagem', 'img', '', 'text', 4000);
   source.input.inputMode = 'url';
   source.input.placeholder = 'https://…';
@@ -312,7 +318,7 @@ function addProduct(product = {}, focus = false) {
   photoActions.append(removeImage);
   actions.append(preview, imageSearch, remove);
   photos.append(photoSummary, photoFields, photoActions);
-  card.append(legend, grid, actions, photos, photoStatus);
+  card.append(legend, grid, featuredLabel, actions, photos, photoStatus);
   refreshPreview();
   card.readOffer = () => {
     if (loading) throw new Error('Aguarde o processamento das fotos.');
@@ -326,7 +332,7 @@ function addProduct(product = {}, focus = false) {
       const input = inputs[key];
       values[key] = key === 'price' ? input.valueAsNumber : input.value.trim();
     }
-    return { ...values, img: image };
+    return { ...values, img: image, featured: featured.checked };
   };
   productList.append(card);
   if (focus) inputs.name.focus();

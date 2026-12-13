@@ -37,6 +37,8 @@ select{border:1px solid #deded4;border-radius:30px;padding:12px 15px;background:
 .product:hover{transform:translateY(-3px);box-shadow:0 12px 28px #1d29230c}
 .photo{height:190px;background:#f0eee7;position:relative}.photo img{width:100%;height:100%;object-fit:cover;display:block}
 .tag{position:absolute;top:12px;left:12px;background:#b51f24;color:#fff;border-radius:20px;padding:7px 10px;font-size:10px;font-weight:850;letter-spacing:.06em;text-transform:uppercase}
+.product.featured{border-color:#b99b52}
+.tag.featured{background:#e8c879;color:#1d2923}
 .info{padding:16px}.cat{font-size:10px;color:#8b9286;letter-spacing:.13em;text-transform:uppercase}
 h3{font:500 21px Georgia,serif;margin:7px 0 4px;overflow-wrap:anywhere}.desc{font-size:11px;color:#858b80;overflow-wrap:anywhere}
 .price-line{display:flex;align-items:baseline;gap:6px;margin-top:15px}.price{font-size:27px;font-weight:850;letter-spacing:-.04em;color:#173f32}.unit{font-size:12px;color:#788175}
@@ -73,6 +75,8 @@ footer{background:#173f32;color:#f7f4e9;padding:28px 24px}.footer-inner{max-widt
 .editor textarea{min-height:70px;resize:vertical}
 .editor fieldset{margin:16px 0;border:1px solid #dcd8c9;border-radius:10px;padding:12px}
 .editor legend{padding:0 6px;font-weight:700}
+.editor .featured-choice{display:flex;align-items:center;gap:8px;margin-top:12px}
+.editor .featured-choice input{width:16px;height:16px;margin:0;accent-color:#173f32}
 .editor-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:14px}
 .editor [role="status"]{margin-bottom:0}
 .editor #editor-access-list{padding:0;list-style:none}.editor #editor-access-list li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid #ece9df;overflow-wrap:anywhere}.editor #access-form{margin-bottom:24px}.editor #editor-email{max-width:420px}
@@ -248,9 +252,14 @@ function renderProducts() {
   );
   if (sort.value === 'low') list.sort((left, right) => left.price - right.price);
   if (sort.value === 'high') list.sort((left, right) => right.price - left.price);
+  if (sort.value === 'featured') {
+    list.sort((left, right) => Number(right.featured === true) - Number(left.featured === true));
+  }
   count.textContent = list.length === 1 ? '1 oferta' : list.length + ' ofertas';
   results.replaceChildren(...list.map(product => {
     const card = element('article', 'product');
+    const featured = product.featured === true;
+    card.classList.toggle('featured', featured);
     const photo = element('div', 'photo');
     const source = displayImage(product);
     if (source) {
@@ -262,7 +271,8 @@ function renderProducts() {
       image.addEventListener('error', () => image.remove(), { once: true });
       photo.append(image);
     }
-    if (current.copy.offerBadge) photo.append(element('span', 'tag', current.copy.offerBadge));
+    if (featured) photo.append(element('span', 'tag featured', 'Destaque'));
+    else if (current.copy.offerBadge) photo.append(element('span', 'tag', current.copy.offerBadge));
     const info = element('div', 'info');
     const price = element('div', 'price-line');
     price.append(element('span', 'price', money.format(product.price)), element('span', 'unit', '/ ' + product.unit));
@@ -320,6 +330,6 @@ search.addEventListener('input', renderProducts);
 sort.addEventListener('change', renderProducts);
 window.soderStorefront.display(current);
 </script>
-<script type="module" src="./storefront-admin.js?v=8"></script>
+<script type="module" src="./storefront-admin.js?v=11"></script>
 </body>
 </html>
