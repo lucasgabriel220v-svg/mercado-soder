@@ -52,7 +52,7 @@ const connectThemeToggle = (() => {
 :root{color-scheme:light;--site-primary:#173f32;--site-secondary:#e8c879;--site-background:#f5f3ed;--site-on-primary:#fff;--site-on-secondary:#1d2d25;--site-on-background:#1d2923;--site-font-body:Inter,ui-sans-serif,system-ui,sans-serif;--site-font-heading:Georgia,serif;--site-heading-scale:1;--site-spacing-scale:1;--site-radius-scale:1;--site-decoration-opacity:1}
 *{box-sizing:border-box}body{margin:0;background:var(--site-background);color:var(--site-on-background);font-family:var(--site-font-body)}button,input{font:inherit}button{cursor:pointer}
 .app{min-height:100vh}
-.topline{background:var(--site-primary);color:#fff;text-align:center;padding:10px 14px;font-size:11px;letter-spacing:.13em;text-transform:uppercase}
+.topline{background:var(--site-primary);color:#fff;text-align:center;padding:10px 14px;font-size:11px;letter-spacing:.13em;text-transform:uppercase;overflow-wrap:anywhere}
 header{background:#fffdf8;color:#1d2923;border-bottom:1px solid #e9e4d8}
 .header{max-width:1120px;margin:auto;padding:19px 24px;display:flex;align-items:center;justify-content:space-between;gap:20px}
 .brand{display:flex;align-items:center;gap:12px}.mark{width:46px;height:46px;flex-shrink:0;border-radius:50%;display:grid;place-items:center;background:var(--site-primary);color:var(--site-secondary);font:26px Georgia,serif}
@@ -308,7 +308,7 @@ body:has(.product-image-search[open]){overflow:hidden}
 </head>
 <body>
 <div class="app">
-<div class="topline" data-copy="topline">Mercado Soder · Menino Deus · Ofertas especiais</div>
+<div class="topline">Mercado Soder <span id="topline-store" hidden></span>· Ofertas especiais</div>
 <header><div class="header"><div class="brand"><div class="mark" data-copy="mark">S</div><div><div class="brand-name" data-copy="brand">Mercado Soder Ofertas</div><div class="brand-sub" data-copy="location">Mercado · Menino Deus</div></div></div><div class="header-note" data-copy="headerNote">Confira as ofertas e economize nas compras da semana.</div><div class="header-controls">
 <button type="button" class="theme-toggle" id="theme-toggle" aria-pressed="false" hidden><span class="theme-dark-icon" aria-hidden="true">☾</span><span class="theme-light-icon" aria-hidden="true">☀</span> Modo escuro</button>
 <div class="account"><button type="button" id="google-sign-in" hidden>Entrar com Google</button><button type="button" class="primary" id="edit-storefront" hidden>Editar site</button><button type="button" id="manage-access" hidden>Permissões</button><button type="button" id="profile-toggle" aria-haspopup="dialog" hidden>Perfil</button><span class="account-status" id="account-status" role="status"></span></div>
@@ -538,7 +538,6 @@ const initialCopy = {
   "pageTitle": "Mercado Soder Ofertas",
   "offerBadge": "Oferta",
   "searchPlaceholder": "Buscar uma oferta ou produto...",
-  "topline": "Mercado Soder · Menino Deus · Ofertas especiais",
   "brand": "Mercado Soder Ofertas",
   "location": "Mercado · Menino Deus",
   "headerNote": "Confira as ofertas e economize nas compras da semana.",
@@ -567,6 +566,7 @@ const categories = document.getElementById('category-list');
 const results = document.getElementById('products');
 const count = document.getElementById('count');
 const storeTabs = document.getElementById('store-tabs');
+const toplineStore = document.getElementById('topline-store');
 const storeOffers = document.getElementById('store-offers');
 const storesStatus = document.getElementById('stores-status');
 const storeVisit = document.getElementById('store-visit');
@@ -850,7 +850,6 @@ function createStore(index) {
     visible: index === 0,
     copy: {
       ...initialCopy, location: '', validityDays: '', validityMonth: '', productNote: '',
-      topline: 'Mercado Soder · Ofertas especiais',
       sectionTitle: 'Ofertas da loja',
       sectionText: 'Confira os produtos e preços desta loja.',
       footerNote: 'Consulte a loja para confirmar estoque e condições.'
@@ -935,6 +934,8 @@ function showStore(store, index) {
   visitSchedule.open = current.storeId === store.storeId && visitSchedule.open;
   current = store;
   document.title = store.copy.pageTitle;
+  toplineStore.textContent = '· ' + store.storeName + ' ';
+  toplineStore.hidden = false;
   search.placeholder = store.copy.searchPlaceholder;
   for (const item of document.querySelectorAll('[data-copy]')) {
     item.textContent = item.dataset.copy === 'location'
@@ -948,6 +949,7 @@ function showStore(store, index) {
 }
 
 function showStoreStatus(message) {
+  toplineStore.hidden = true;
   storeTabs.hidden = storeOffers.hidden = footerNote.hidden = true;
   storesStatus.hidden = false;
   storesStatus.textContent = message;
@@ -959,7 +961,6 @@ window.soderStorefront = {
   "pageTitle": "Título na aba do navegador",
   "offerBadge": "Selo dos cartões",
   "searchPlaceholder": "Texto do campo de busca",
-  "topline": "Faixa superior",
   "brand": "Nome curto",
   "location": "Identificação da loja",
   "headerNote": "Descrição do cabeçalho",
