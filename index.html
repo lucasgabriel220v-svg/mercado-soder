@@ -96,11 +96,20 @@ footer{background:#173f32;color:#f7f4e9;padding:28px 24px}.footer-inner{max-widt
 .notification-panel{position:absolute;z-index:5;right:0;top:calc(100% + 8px);width:min(330px,calc(100vw - 28px))}
 .notification-panel h2{margin:0;font-size:17px}
 .notification-panel p{margin:8px 0;font-size:13px}
+.notification-panel label{display:grid;gap:4px;margin:10px 0;font-size:13px;font-weight:700}
+.notification-panel select{width:100%;padding:7px 9px;border-radius:7px;font:inherit}
 .notification-panel button{color:#fff;background:#173f32;border:1px solid #34644d;border-radius:8px;padding:8px 11px;font-weight:700}
 .notification-panel ul{padding:0;margin:12px 0 0;list-style:none;max-height:220px;overflow:auto;font-size:13px}
 .notification-panel li{padding:8px 0;border-top:1px solid #dcd8c9;overflow-wrap:anywhere}
 .notification-toast{position:fixed;z-index:6;bottom:16px;right:16px;max-width:calc(100vw - 32px);font-size:14px}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.store-visit{display:flex;align-items:center;justify-content:space-between;gap:12px 24px;flex-wrap:wrap;padding:14px 16px;margin:0 0 18px;border-radius:12px;border:1px solid #dcd8c9;background:#fffdf8}
+.store-visit p{margin:4px 0;font-size:13px;white-space:pre-line;overflow-wrap:anywhere}
+.store-visit a,.offer-share{color:#173f32;font-size:13px;font-weight:700;text-underline-offset:3px}
+.store-visit a{display:inline-block;padding:8px 0}
+.offer-share{display:inline-block;margin-top:12px;padding:4px 0}
+.product:focus{outline:2px solid #39705a;outline-offset:3px}
+#offer-link-status{padding:12px 14px}
 @media(max-width:480px){
   .header{display:grid;grid-template-columns:minmax(0,1fr) auto}
   .header-controls{grid-column:1/-1}
@@ -194,6 +203,9 @@ body:has(.product-image-search[open]){overflow:hidden}
 }
 [data-theme="dark"] .notification-panel li{border-color:var(--dark-border)}
 [data-theme="dark"] .notification-panel button{background:#28543e;border-color:#6a9d80}
+[data-theme="dark"] .store-visit{background:var(--dark-surface);border-color:var(--dark-border)}
+[data-theme="dark"] :is(.store-visit a,.offer-share){color:var(--dark-accent)}
+[data-theme="dark"] .product:focus{outline-color:var(--dark-accent)}
 [data-theme="dark"] :is(.category.active,.category:hover,.account .primary,.editor .primary,.editor .store-tabs button[aria-pressed="true"]){
   background:#28543e;color:#fff;border-color:#6a9d80;
 }
@@ -224,6 +236,9 @@ body:has(.product-image-search[open]){overflow:hidden}
   <div class="notification-panel">
     <h2>Avisos de ofertas</h2>
     <p id="offer-notification-description">Entre com Google para escolher como receber avisos de novas ofertas.</p>
+    <label id="offer-notification-store-label" hidden>Receber avisos de
+      <select id="offer-notification-store" aria-label="Receber avisos de"><option value="">Todas as lojas</option></select>
+    </label>
     <button type="button" id="offer-notification-toggle">Entrar com Google</button>
     <p id="offer-notification-status" role="status"></p>
     <ul id="offer-notification-history" aria-label="Ofertas recentes"></ul>
@@ -264,6 +279,13 @@ body:has(.product-image-search[open]){overflow:hidden}
       </div>
     </fieldset>
     <fieldset>
+      <legend>Visita à loja</legend>
+      <div class="editor-grid">
+        <label>Endereço completo <textarea id="store-address" maxlength="240" placeholder="Rua, número, bairro e cidade"></textarea></label>
+        <label>Horários de atendimento <textarea id="store-hours" maxlength="350" placeholder="Ex.: Seg. a sáb., 8h às 20h"></textarea></label>
+      </div>
+    </fieldset>
+    <fieldset>
       <legend>Validade das ofertas desta loja</legend>
       <div class="editor-grid">
         <label>Início <input id="promotion-start" type="date" min="1900-01-01" max="9999-12-31"></label>
@@ -292,6 +314,14 @@ body:has(.product-image-search[open]){overflow:hidden}
 <nav id="store-tabs" class="store-tabs" aria-label="Ofertas por loja" hidden></nav>
 <p id="stores-status" class="empty" role="status">Carregando ofertas…</p>
 <div id="store-offers" hidden>
+<p id="offer-link-status" class="empty" role="status" hidden></p>
+<section id="store-visit" class="store-visit" aria-label="Endereço e horários da loja" hidden>
+  <div>
+    <p id="store-visit-address" hidden></p>
+    <p id="store-visit-hours" hidden></p>
+  </div>
+  <a id="store-directions" target="_blank" rel="noopener noreferrer" hidden>Como chegar</a>
+</section>
 <section class="hero"><div><div class="eyebrow" data-copy="eyebrow">Ofertas da semana</div><h1 data-copy="headline">Preço bom é<br>no Mercado Soder.</h1><p data-copy="heroText">Veja as promoções disponíveis, confira os preços e escolha seus produtos favoritos. As ofertas estão organizadas para facilitar sua consulta.</p></div><div class="validity"><span>Promoção válida</span><strong data-copy="validityDays">11 a 13</strong><span data-copy="validityMonth">De dezembro de 2026</span></div></section>
 <div class="controls"><div class="search"><input id="search" type="search" aria-label="Buscar ofertas" placeholder="Buscar uma oferta ou produto..."></div><select id="sort" aria-label="Ordenar ofertas"><option value="featured">Ofertas em destaque</option><option value="low">Menor preço</option><option value="high">Maior preço</option></select></div>
 <div class="categories" id="category-list"><button class="category active" data-category="Todos">Todas as ofertas</button><button class="category" data-category="Carnes">Carnes</button><button class="category" data-category="Aves">Aves</button><button class="category" data-category="Embutidos">Embutidos</button><button class="category" data-category="Limpeza">Limpeza</button></div>
@@ -343,6 +373,14 @@ const count = document.getElementById('count');
 const storeTabs = document.getElementById('store-tabs');
 const storeOffers = document.getElementById('store-offers');
 const storesStatus = document.getElementById('stores-status');
+const storeVisit = document.getElementById('store-visit');
+const visitAddress = document.getElementById('store-visit-address');
+const visitHours = document.getElementById('store-visit-hours');
+const directions = document.getElementById('store-directions');
+const offerLinkStatus = document.getElementById('offer-link-status');
+const incoming = new URLSearchParams(location.search);
+let sharedStore = incoming.get('loja');
+let sharedOffer = incoming.get('oferta');
 const footerNote = document.querySelector('[data-copy="footerNote"]');
 const validity = document.querySelector('.validity');
 footerNote.hidden = true;
@@ -415,6 +453,8 @@ function renderProducts() {
   count.textContent = list.length === 1 ? '1 oferta' : list.length + ' ofertas';
   results.replaceChildren(...list.map(product => {
     const card = element('article', 'product');
+    card.id = product.offerId;
+    card.tabIndex = -1;
     const featured = product.featured === true;
     card.classList.toggle('featured', featured);
     const photo = element('div', 'photo');
@@ -437,6 +477,16 @@ function renderProducts() {
     if (product.sponsored === true) info.append(element('span', 'tag sponsored', 'Patrocinado'));
     info.append(price, element('div', 'note', current.copy.productNote));
     if (product.desc) info.insertBefore(element('div', 'desc', product.desc), price);
+    const share = element('a', 'offer-share', 'Compartilhar no WhatsApp');
+    const link = new URL(location.pathname, location.origin);
+    link.search = new URLSearchParams({ loja: current.storeId, oferta: product.offerId });
+    const message = [product.name + ' — ' + money.format(product.price) + ' / ' + product.unit,
+      'Mercado Soder · ' + current.storeName, current.copy.productNote, link.href].filter(Boolean).join('\n');
+    share.href = 'https://wa.me/?text=' + encodeURIComponent(message);
+    share.target = '_blank';
+    share.rel = 'noopener noreferrer';
+    share.setAttribute('aria-label', 'Compartilhar ' + product.name + ' no WhatsApp');
+    info.append(share);
     card.append(photo, info);
     return card;
   }));
@@ -447,6 +497,7 @@ function renderProducts() {
 
 function createStore(index) {
   return {
+    storeId: 'loja-' + (index + 1),
     storeName: defaultStoreNames[index] ?? 'Loja ' + (index + 1),
     visible: index === 0,
     copy: {
@@ -470,12 +521,34 @@ function listStores(content) {
   return Array.from({ length }, (_, index) => {
     const defaults = createStore(index);
     const saved = stores[index];
-    return { ...defaults, ...saved, copy: { ...defaults.copy, ...saved?.copy } };
+    const store = { ...defaults, ...saved, copy: { ...defaults.copy, ...saved?.copy } };
+    if (!isStoreId(store.storeId)) store.storeId = defaults.storeId;
+    store.products = store.products.map((product, index) => ({
+      ...product,
+      offerId: /^oferta-[a-z0-9-]{1,48}$/.test(product.offerId ?? '') ? product.offerId : 'oferta-' + (index + 1)
+    }));
+    return store;
   });
 }
 
+function isStoreId(value) {
+  return typeof value === 'string' && /^loja-[a-z0-9-]{1,48}$/.test(value);
+}
+
+function showVisit(store) {
+  const address = store.address?.trim() ?? '';
+  const hours = store.hours?.trim() ?? '';
+  visitAddress.hidden = directions.hidden = !address;
+  visitHours.hidden = !hours;
+  storeVisit.hidden = !address && !hours;
+  visitAddress.textContent = address;
+  visitHours.textContent = hours;
+  if (address) directions.href = 'https://www.google.com/maps/dir/?' + new URLSearchParams({ api: '1', destination: address });
+  else directions.removeAttribute('href');
+}
+
 function showStore(store, index) {
-  if (selectedStore !== index || current.storeName !== store.storeName) {
+  if (current.storeId !== store.storeId) {
     selectedCategory = '';
     search.value = '';
   }
@@ -489,6 +562,7 @@ function showStore(store, index) {
       : store.copy[item.dataset.copy];
   }
   validity.hidden = !store.copy.validityDays && !store.copy.validityMonth;
+  showVisit(store);
   renderCategories();
   renderProducts();
 }
@@ -529,19 +603,24 @@ window.soderStorefront = {
   },
   display(content) {
     const visible = listStores(content).map((store, index) => ({ store, index })).filter(({ store }) => store.visible);
+    this.publicStores = visible.map(({ store }) => ({ id: store.storeId, name: store.storeName }));
+    window.dispatchEvent(new Event('soder-public-stores'));
     storeTabs.replaceChildren();
     if (!visible.length) {
       results.replaceChildren();
       showStoreStatus('Nenhuma loja está exibindo ofertas no momento.');
       return;
     }
-    const active = visible.find(({ index }) => index === selectedStore) ?? visible[0];
+    const requested = visible.find(({ store }) => store.storeId === sharedStore);
+    const active = requested ?? visible.find(({ store }) => store.storeId === current.storeId)
+      ?? visible.find(({ index }) => index === selectedStore) ?? visible[0];
     for (const { store, index } of visible) {
       const button = element('button', 'category', store.storeName);
       button.type = 'button';
       button.setAttribute('aria-pressed', String(index === active.index));
       button.classList.toggle('active', index === active.index);
       button.addEventListener('click', () => {
+        offerLinkStatus.hidden = true;
         for (const tab of storeTabs.children) {
           tab.setAttribute('aria-pressed', String(tab === button));
           tab.classList.toggle('active', tab === button);
@@ -554,13 +633,24 @@ window.soderStorefront = {
     storesStatus.hidden = true;
     storeOffers.hidden = footerNote.hidden = false;
     showStore(active.store, active.index);
+    if (sharedStore) {
+      const offer = requested && sharedOffer ? document.getElementById(sharedOffer) : null;
+      if (!requested || (sharedOffer && (!offer || !results.contains(offer)))) {
+        offerLinkStatus.textContent = 'Esta oferta compartilhada não está disponível na vitrine.';
+        offerLinkStatus.hidden = false;
+      } else if (offer) {
+        offer.focus({ preventScroll: true });
+        offer.scrollIntoView({ block: 'center' });
+      }
+      sharedStore = sharedOffer = null;
+    }
   }
 };
 
 search.addEventListener('input', renderProducts);
 sort.addEventListener('change', renderProducts);
 </script>
-<script type="module" src="./offer-notifications.js?v=1"></script>
-<script type="module" src="./storefront-admin.js?v=16"></script>
+<script type="module" src="./offer-notifications.js?v=2"></script>
+<script type="module" src="./storefront-admin.js?v=17"></script>
 </body>
 </html>

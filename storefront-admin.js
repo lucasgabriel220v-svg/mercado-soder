@@ -44,6 +44,8 @@ const storeFields = byId('editor-store-fields');
 const noStores = byId('editor-no-stores');
 const storeName = byId('store-name');
 const storeVisible = byId('store-visible');
+const storeAddress = byId('store-address');
+const storeHours = byId('store-hours');
 const productList = byId('editor-products');
 const categoryList = byId('offer-categories');
 const promotionStart = byId('promotion-start');
@@ -114,6 +116,11 @@ function validateStore(store) {
   if (typeof store.storeName !== 'string' || !store.storeName.trim() || store.storeName.length > 60
     || typeof store.visible !== 'boolean') {
     throw new Error('Confira o nome e a visibilidade da aba.');
+  }
+  for (const [value, limit] of [[store.address, 240], [store.hours, 350]]) {
+    if (value !== undefined && (typeof value !== 'string' || value.length > limit)) {
+      throw new Error('Confira o endereço e os horários da loja.');
+    }
   }
   return validate(store);
 }
@@ -202,6 +209,7 @@ function addProduct(product = {}, focus = false) {
     return;
   }
   const card = document.createElement('fieldset');
+  const offerId = product.offerId ?? 'oferta-' + crypto.randomUUID();
   const legend = document.createElement('legend');
   legend.textContent = product.name || 'Novo produto';
   const grid = document.createElement('div');
@@ -361,7 +369,7 @@ function addProduct(product = {}, focus = false) {
       const input = inputs[key];
       values[key] = key === 'price' ? input.valueAsNumber : input.value.trim();
     }
-    return { ...values, img: image, featured: featured.checked, sponsored: sponsored.checked };
+    return { ...values, offerId, img: image, featured: featured.checked, sponsored: sponsored.checked };
   };
   productList.append(card);
   if (focus) inputs.name.focus();
@@ -408,6 +416,8 @@ function storeDraft() {
   drafts[activeStore].fields = {
     name: storeName.value,
     visible: storeVisible.checked,
+    address: storeAddress.value,
+    hours: storeHours.value,
     start: promotionStart.value,
     end: promotionEnd.value,
     notesOpen: copyList.parentElement.open,
@@ -435,6 +445,8 @@ function selectStore(index) {
   const period = storePeriod(content);
   storeName.value = fields?.name ?? content.storeName;
   storeVisible.checked = fields?.visible ?? content.visible;
+  storeAddress.value = fields?.address ?? content.address ?? '';
+  storeHours.value = fields?.hours ?? content.hours ?? '';
   promotionStart.value = fields?.start ?? period?.start ?? '';
   promotionEnd.value = fields?.end ?? period?.end ?? '';
   promotionStart.required = promotionEnd.required = Boolean(period);
@@ -473,7 +485,16 @@ function readStoreDraft() {
   const period = readPeriod();
   if (period) copy = updatePromotionCopy(copy, period.start, period.end);
   const products = [...productList.children].map(card => card.readOffer());
-  return validateStore({ storeName: storeName.value.trim(), visible: storeVisible.checked, copy, products, ...(period && { period }) });
+  return validateStore({
+    storeId: drafts[activeStore].content.storeId,
+    storeName: storeName.value.trim(),
+    visible: storeVisible.checked,
+    address: storeAddress.value.trim(),
+    hours: storeHours.value.trim(),
+    copy,
+    products,
+    ...(period && { period })
+  });
 }
 
 async function openEditor() {
@@ -590,7 +611,9 @@ addStore.addEventListener('click', () => {
   if (activeStore >= 0) names.add(storeName.value.trim().toLowerCase());
   let number = index + 1;
   while (names.has('loja ' + number)) number += 1;
-  const draft = { content: { ...view.createStore(index), storeName: 'Loja ' + number, visible: false } };
+  const draft = {
+    content: { ...view.createStore(index), storeId: 'loja-' + crypto.randomUUID(), storeName: 'Loja ' + number, visible: false }
+  };
   drafts.push(draft);
   storeTabs.append(buildStoreTab(draft, index));
   selectStore(index);

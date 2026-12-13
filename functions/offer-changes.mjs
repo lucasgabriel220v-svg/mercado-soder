@@ -1,4 +1,5 @@
 const normalize = value => value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim().replace(/\s+/g, ' ');
+export const isStoreId = value => typeof value === 'string' && /^loja-[a-z0-9-]{1,48}$/.test(value);
 
 export function offerSnapshot(content) {
   if (!content) return [];
@@ -8,14 +9,17 @@ export function offerSnapshot(content) {
   return visible.flatMap((store, index) => {
     if (!store || !(store.visible ?? index === 0) || !Array.isArray(store.products)) return [];
     const name = store.storeName || (index === 0 ? 'Menino Deus' : 'Loja ' + (index + 1));
+    const storeId = isStoreId(store.storeId) ? store.storeId : 'loja-' + (index + 1);
     const note = normalize(store.copy?.productNote ?? '');
     const offers = new Map();
-    for (const product of store.products) {
+    for (const [index, product] of store.products.entries()) {
       if (!product || typeof product.name !== 'string' || typeof product.unit !== 'string' || !Number.isFinite(product.price)) continue;
       const id = JSON.stringify([normalize(product.name), product.price, normalize(product.unit), note]);
-      offers.set(id, product.name);
+      const linkId = /^oferta-[a-z0-9-]{1,48}$/.test(product.offerId ?? '')
+        ? product.offerId : 'oferta-' + (index + 1);
+      offers.set(id, { name: product.name, id: linkId });
     }
-    return [{ name, offers: [...offers] }];
+    return [{ storeId, name, offers: [...offers] }];
   });
 }
 
@@ -24,15 +28,16 @@ export function newOffers(before, after) {
   const newNames = new Set(after.map(store => normalize(store.name)));
   return after.flatMap(store => {
     const name = normalize(store.name);
-    let previous = before.find(candidate => normalize(candidate.name) === name);
-    if (!oldNames.has(name)) {
+    let previous = before.find(candidate => candidate.storeId === store.storeId)
+      ?? before.find(candidate => normalize(candidate.name) === name);
+    if (!previous && !oldNames.has(name)) {
       previous = before.find(candidate => !newNames.has(normalize(candidate.name))
         && candidate.offers.length === store.offers.length
         && candidate.offers.every(([id]) => store.offers.some(offer => offer[0] === id)));
     }
     const known = new Set(previous?.offers.map(([id]) => id));
     return store.offers.filter(([id]) => !known.has(id))
-      .map(([, product]) => ({ product, store: store.name }));
+      .map(([, product]) => ({ product: product.name, offerId: product.id, store: store.name, storeId: store.storeId }));
   });
 }
 

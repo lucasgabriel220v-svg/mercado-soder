@@ -1,15 +1,3 @@
-self.addEventListener('notificationclick', event => {
-  event.notification.close();
-  event.waitUntil((async () => {
-    const storefront = self.registration.scope;
-    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    const existing = windows.find(window => window.url === storefront || window.url.startsWith(storefront + '?'));
-    if (existing) await existing.focus();
-    else await self.clients.openWindow(storefront);
-  })());
-});
-
-// Keep the click handler above Firebase so the notification opens the storefront.
 importScripts(
   'https://www.gstatic.com/firebasejs/13.5.0/firebase-app-compat.js',
   'https://www.gstatic.com/firebasejs/13.5.0/firebase-messaging-compat.js'

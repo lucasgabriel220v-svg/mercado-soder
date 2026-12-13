@@ -1,4 +1,4 @@
-import { offerSnapshot, newOffers, offerMessage } from './functions/offer-changes.mjs';
+import { isStoreId, offerSnapshot, newOffers, offerMessage } from './functions/offer-changes.mjs?v=2';
 import { offerVapidKey } from './offer-push-config.js?v=1';
 
 const key = 'soder-offer-notifications-v1';
@@ -10,6 +10,8 @@ const status = document.getElementById('offer-notification-status');
 const count = document.getElementById('offer-notification-count');
 const history = document.getElementById('offer-notification-history');
 const toast = document.getElementById('offer-notification-toast');
+const favorite = document.getElementById('offer-notification-store');
+const favoriteLabel = document.getElementById('offer-notification-store-label');
 const emptyState = { enabled: false, baseline: null, recent: [], unread: 0 };
 let uid;
 let state = emptyState;
@@ -47,6 +49,18 @@ function render() {
   toggle.textContent = !uid ? 'Entrar com Google'
     : state.enabled ? 'Desativar avisos de ofertas'
     : offerVapidKey && nativeSupported() ? 'Receber notificações de ofertas' : 'Receber avisos no site';
+  favoriteLabel.hidden = !uid;
+  const available = view.publicStores ?? [];
+  const option = (value, name) => new Option(name, value);
+  const options = [option('', 'Todas as lojas'), ...available.map(store => option(store.id, store.name))];
+  if (state.storeId && !available.some(store => store.id === state.storeId)) {
+    options.push(option(state.storeId, 'Loja favorita indisponível'));
+  }
+  if (JSON.stringify(options.map(item => [item.value, item.text]))
+    !== JSON.stringify([...favorite.options].map(item => [item.value, item.text]))) {
+    favorite.replaceChildren(...options);
+  }
+  favorite.value = state.storeId ?? '';
   count.hidden = !state.unread;
   count.textContent = state.unread > 99 ? '99+' : state.unread;
   status.textContent = actionMessage || (!uid ? ''
@@ -92,7 +106,7 @@ async function unsubscribe() {
   const client = await pushClient();
   const token = state.pushToken;
   try {
-    await client.setSubscription({ token, enabled: false });
+    await client.setSubscription({ token, enabled: false, storeId: state.storeId || null });
   } catch (error) {
     if (!await client.deleteToken()) throw error;
     return;
@@ -112,7 +126,9 @@ function receive({ content, revision }) {
   }
   view.display(content);
   const stores = offerSnapshot(content);
-  const offers = previous ? newOffers(previous.stores, stores) : [];
+  const offers = previous ? newOffers(previous.stores, stores).filter(offer =>
+    !state.storeId || offer.storeId === state.storeId
+  ) : [];
   save({
     ...state,
     baseline: { revision, stores },
@@ -161,7 +177,7 @@ async function toggleSubscription() {
           const client = await pushClient();
           const token = await client.getToken();
           if (uid !== account) return;
-          await client.setSubscription({ token, enabled: true });
+          await client.setSubscription({ token, enabled: true, storeId: state.storeId || null });
           if (uid !== account) return;
           pushToken = token;
         } else {
@@ -180,9 +196,38 @@ async function toggleSubscription() {
   }
 }
 
-toggle.addEventListener('click', () => {
+function queueSettingsChange(action) {
   if (updateInFlight) return;
-  updateInFlight = toggleSubscription().finally(() => { updateInFlight = undefined; });
+  favorite.disabled = true;
+  updateInFlight = action().finally(() => {
+    favorite.disabled = false;
+    updateInFlight = undefined;
+  });
+}
+
+toggle.addEventListener('click', () => queueSettingsChange(toggleSubscription));
+favorite.addEventListener('change', () => {
+  const storeId = isStoreId(favorite.value) ? favorite.value : '';
+  if (!uid || storeId === (state.storeId ?? '')) return;
+  const account = uid;
+  queueSettingsChange(async () => {
+    toggle.disabled = true;
+    actionMessage = '';
+    try {
+      if (state.pushToken) {
+        const client = await pushClient();
+        await client.setSubscription({
+          token: state.pushToken, enabled: true, storeId: storeId || null, previousStoreId: state.storeId || null
+        });
+      }
+      if (uid === account) save({ ...state, storeId, unread: 0, recent: [] });
+    } catch {
+      actionMessage = 'Não foi possível salvar a loja favorita. Tente novamente.';
+      render();
+    } finally {
+      toggle.disabled = false;
+    }
+  });
 });
 
 view.stopOfferNotificationsForSignOut = async () => {
@@ -221,6 +266,7 @@ panel.addEventListener('keydown', event => {
 
 window.addEventListener('soder-offer-updates-ready', syncWatch);
 window.addEventListener('soder-offer-account', updateAccount);
+window.addEventListener('soder-public-stores', render);
 window.addEventListener('online', syncWatch);
 window.addEventListener('storage', event => {
   if (!uid || event.key !== key + ':' + uid) return;
