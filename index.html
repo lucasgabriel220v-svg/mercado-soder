@@ -4,13 +4,46 @@
 <meta name="google-site-verification" content="_t7AgxzjUdFYdulwOmcx12drJ0tFs4DyvtKtB2fKOCc" />
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<script>
+(() => {
+  const root = document.documentElement;
+  const systemTheme = window.matchMedia('(prefers-color-scheme: dark)');
+  const key = 'soder-color-theme';
+  let preference;
+  try {
+    const saved = localStorage.getItem(key);
+    if (saved === 'light' || saved === 'dark') preference = saved;
+  } catch {}
+
+  function applyTheme() {
+    const theme = preference ?? (systemTheme.matches ? 'dark' : 'light');
+    root.dataset.theme = theme;
+    document.getElementById('theme-toggle')?.setAttribute('aria-pressed', String(theme === 'dark'));
+  }
+
+  applyTheme();
+  systemTheme.addEventListener('change', applyTheme);
+  document.addEventListener('DOMContentLoaded', () => {
+    const toggle = document.getElementById('theme-toggle');
+    applyTheme();
+    toggle.hidden = false;
+    toggle.addEventListener('click', () => {
+      preference = root.dataset.theme === 'dark' ? 'light' : 'dark';
+      try {
+        localStorage.setItem(key, preference);
+      } catch {}
+      applyTheme();
+    });
+  });
+})();
+</script>
 <title>Mercado Soder | Ofertas em Menino Deus</title>
 <meta name="description" content="Consulte as ofertas do Mercado Soder, no Menino Deus. Veja preços, produtos e a validade das promoções.">
 <link rel="icon" type="image/png" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAFlElEQVR42u2bbWxTVRjH//f0dX1d23VdC+y1e8PNlQ0GCmMkvDkBY4waDRLlA1Ejn9TEhMTExA/wwUSd8omEmPgBTIyKEDaWsDCM29xgzLlRWGWMQtf1dV3Xdm3XFz+gBN1tV7s7ctvuSfqlz+3p+f/Oc85znnPvpZCiaVob48ggs/UMUalcR2WT6HRgkGwXv5QWku3il9JEckF8Mm0kV8Qn0khySTydVpJr4v8LgSDHLecBULkY/qsR8Jhxn8SflBSI8UylCnXr5KjSSZEv4kGax4OQSxCMxBAMR+EPRWCbDcI2G8TUTBB3bD7cts5h0uFHLBbPTACttWocainFpgplwmtEfA5EfA6UEj7WqUSL/KFIDMYHXgxOuHFtwo3hSQ+CC1F2rwFyEQ/HXqzFcw1axqGe7TPj+E9G9kaAXMTD6beboS+SLPKZnQGcu27BtQk37jsD8AUjiMUBsYCDQrkQVVopWmoKsGN9IYQ8TuatARxC4eThJlrxp6/cxdeXTIjSzGdPIAZPYAHj1jlcGJqCSsLHB/ursW+DLrOywKtb1qG+WL7o++4xO77sGKcVT2cuXxjHzv6BU90TmQOAxyF4Z7ee1vddnzmtNk92mdBvcmUGgI3lCuSLeLS+u3Z/Wm3G48AXHeOZAWBrdUHStSFdM1q8GHvgZT+AtTQ5/B+rWSNbVtv9Jif7s4BSzE/oe7OlFFdu2tPe0bV3mtDeaWJ3BAh4iZsylObj80MGqGWC7K0FfMFIUv+O9YXYWl2ArpFpXBiy4rc/XSmnxYwAMO0JppQq923QYd8GHXzBCPpNLvSOOzE44YbZGchsAKP3Z7G/MfWdm0TIxa56DXbVawAADm/oYcFzx42BO27cdz0ZIIwVQ1pFHi5+1AJCUYx0bMLuR/eoDd8PPIB1Zn7FAHAkpdpPmFoDqrVSlBdKGOmYQsxHY5kCrz9bjNJCMUbMHgRCUcYBMFoLHD9nxGxggdkRIhSeN2jx4/vbsLNOw24ADm8IR04NwjkXYryj0jwuPjvYgDaDlp1T4FElNxfGxRtWqGUCVBZJmV2wKArbagrQ9fs0ZucX2AkAAALhKC6P2tA9ZgefQ1CiFoPHYSbYuBwCjVyISyPT7MoCSXeJXILNlSq01qrRrFehOEndkIpFY3HsPd4Dh3f5U+2JnAqHIjFcNTpw1egAAKhlAjRXKLGx/OGnuOD/AeEQClsqVTh/fSozImApW6PMw/YaNdoMWjSU5Kf0mzO9Zpw4Z8yMCFjKLO55nOk140yvGTU6GT7cX530KB0AivKF7EuDTNitKS+OnBpEx7A1eVoUMjN2jEXA9lo1vnqr8dEpzmvtfWm3FY8DJ36+hZ11GvC59GMUicbZGwHVWinEyxwhjz+Mm5bER2EuX5i9AAihsPfpomW34/GHk5Tf8+xeAw5uLQEhy6sMFUmO2X697WQ3AH2RBIdby9L+vUTIxfq19Iepbl8YN+552J8Fju7R40BTere33t2tT7h9PtllYuyW+YoCIITCp6/U4+OXnoI8wU2TxXt9Cu/t0eONbSW0/qG7M/hhwMJYH1d8I0RRwMub1+JAkw7dozb0mVwwWrywe0PwBRdAKAoSIRdlajGaypV4oUlH+5wAAAzf8+DoN0OIxeOZA+DxgqjNoE2rno/F4jjbZ0Z7pwnzYWZPhRirBQihUKuTorlChU0VShhK8pe9F/CHIrg8ase3v0xi3Dq3MhG6UsUQRQFrFHmo0slQWSSBTpEHjUyIQrkAchEPAi4HAh4Bl1CY//sZoblgBPccfoxP+2C0eNFnciG0EF3ZKbr6mFyO2yqAVQC5DiDVt6uy0Ww9Q9RqBKwCQOovGWZb+P8rAnIJwuNaSSJHLoinXQOyGQKdNpLqhdkoPmkWyCYIybSkLDJbX5//CzM5+/xqBuT4AAAAAElFTkSuQmCC">
 <style>
-:root{--site-primary:#173f32;--site-secondary:#e8c879;--site-background:#f5f3ed;--site-on-primary:#fff;--site-on-secondary:#1d2d25;--site-on-background:#1d2923;--site-font-body:Inter,ui-sans-serif,system-ui,sans-serif;--site-font-heading:Georgia,serif;--site-heading-scale:1;--site-spacing-scale:1;--site-radius-scale:1;--site-decoration-opacity:1}
+:root{color-scheme:light;--site-primary:#173f32;--site-secondary:#e8c879;--site-background:#f5f3ed;--site-on-primary:#fff;--site-on-secondary:#1d2d25;--site-on-background:#1d2923;--site-font-body:Inter,ui-sans-serif,system-ui,sans-serif;--site-font-heading:Georgia,serif;--site-heading-scale:1;--site-spacing-scale:1;--site-radius-scale:1;--site-decoration-opacity:1}
 *{box-sizing:border-box}body{margin:0;background:var(--site-background);color:var(--site-on-background);font-family:var(--site-font-body)}button,input{font:inherit}button{cursor:pointer}
-.app{min-height:100vh;background-color:light-dark(var(--site-background),#17221d);color:light-dark(var(--site-on-background),#f5f3ed)}
+.app{min-height:100vh}
 .topline{background:var(--site-primary);color:#fff;text-align:center;padding:10px 14px;font-size:11px;letter-spacing:.13em;text-transform:uppercase}
 header{background:#fffdf8;color:#1d2923;border-bottom:1px solid #e9e4d8}
 .header{max-width:1120px;margin:auto;padding:19px 24px;display:flex;align-items:center;justify-content:space-between;gap:20px}
@@ -51,6 +84,10 @@ footer{background:#173f32;color:#f7f4e9;padding:28px 24px}.footer-inner{max-widt
 [hidden]{display:none!important}
 .account{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .account button,.editor button,.editor .image-link{font:inherit;font-weight:700;padding:9px 12px;border:1px solid #34644d;border-radius:8px;background:#fffdf8;color:#173f32}
+.account .theme-toggle{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+.theme-toggle .theme-light-icon{display:none}
+[data-theme="dark"] .theme-toggle .theme-light-icon{display:inline}
+[data-theme="dark"] .theme-toggle .theme-dark-icon{display:none}
 .editor .image-link{text-decoration:none}
 .account .primary,.editor .primary{background:#173f32;color:#fff}
 .account-status{font-size:12px;color:#5b685f}
@@ -106,12 +143,48 @@ body:has(.product-image-search[open]){overflow:hidden}
 .product-image-footer{display:flex;margin-top:16px}
 .editor-preview{width:72px;height:56px;object-fit:cover;border-radius:6px}
 .editor button:disabled{opacity:.65;cursor:wait}
+[data-theme="dark"]{
+  color-scheme:dark;
+  --site-background:#101b16;
+  --site-on-background:#f3efe5;
+  --dark-surface:#1a2921;
+  --dark-input:#13231b;
+  --dark-border:#466354;
+  --dark-muted:#b8c8bc;
+  --dark-accent:#a9ddba;
+}
+[data-theme="dark"] :is(header,.category,.product,.empty,.editor,.editor-publish,.product-image-search){
+  background:var(--dark-surface);color:var(--site-on-background);border-color:var(--dark-border);
+}
+[data-theme="dark"] :is(.header-note,.brand-sub,.section-title p,.count,.cat,.desc,.unit,.note,.account-status,.editor-help,.product-image-status){
+  color:var(--dark-muted);
+}
+[data-theme="dark"] :is(.editor fieldset,.editor #editor-access-list li,.note){border-color:var(--dark-border)}
+[data-theme="dark"] :is(.search input,select,.editor input,.editor textarea){
+  background:var(--dark-input);color:var(--site-on-background);border-color:var(--dark-border);
+}
+[data-theme="dark"] input::placeholder{color:var(--dark-muted)}
+[data-theme="dark"] :is(.editor details summary,.price){color:var(--dark-accent)}
+[data-theme="dark"] :is(.account button,.editor button,.editor .image-link){
+  background:var(--dark-input);color:var(--dark-accent);border-color:var(--dark-border);
+}
+[data-theme="dark"] :is(.category.active,.category:hover,.account .primary,.editor .primary,.editor .store-tabs button[aria-pressed="true"]){
+  background:#28543e;color:#fff;border-color:#6a9d80;
+}
+[data-theme="dark"] .product.featured{border-color:#d2ac59}
+[data-theme="dark"] .editor .store-editor-tab .remove-store{color:#ffc1ba}
+[data-theme="dark"] .editor .store-editor-tab .remove-store:hover{background:#492525}
+[data-theme="dark"] :is(.editor .featured-choice input,.editor .store-visibility input){accent-color:#8ec7a1}
+[data-theme="dark"] :is(.photo,.product-image-result img){background:#122019}
+[data-theme="dark"] .hero{background:linear-gradient(115deg,#1c3c2d,#29523b 68%,#655634)}
+[data-theme="dark"] footer{background:#12261a}
+[data-theme="dark"] :is(button,input,select,textarea,summary,a):focus-visible{outline-color:#a9ddba}
 </style>
 </head>
 <body>
 <div class="app">
 <div class="topline" data-copy="topline">Mercado Soder · Menino Deus · Ofertas especiais</div>
-<header><div class="header"><div class="brand"><div class="mark" data-copy="mark">S</div><div><div class="brand-name" data-copy="brand">Soder</div><div class="brand-sub" data-copy="location">Mercado · Menino Deus</div></div></div><div class="header-note" data-copy="headerNote">Confira as ofertas e economize nas compras da semana.</div><div class="account"><button type="button" id="google-sign-in" hidden>Entrar com Google</button><button type="button" class="primary" id="edit-storefront" hidden>Editar site</button><button type="button" id="manage-access" hidden>Permissões</button><button type="button" id="sign-out" hidden>Sair</button><span class="account-status" id="account-status" role="status"></span></div></div></header>
+<header><div class="header"><div class="brand"><div class="mark" data-copy="mark">S</div><div><div class="brand-name" data-copy="brand">Soder</div><div class="brand-sub" data-copy="location">Mercado · Menino Deus</div></div></div><div class="header-note" data-copy="headerNote">Confira as ofertas e economize nas compras da semana.</div><div class="account"><button type="button" class="theme-toggle" id="theme-toggle" aria-pressed="false" hidden><span class="theme-dark-icon" aria-hidden="true">☾</span><span class="theme-light-icon" aria-hidden="true">☀</span> Modo escuro</button><button type="button" id="google-sign-in" hidden>Entrar com Google</button><button type="button" class="primary" id="edit-storefront" hidden>Editar site</button><button type="button" id="manage-access" hidden>Permissões</button><button type="button" id="sign-out" hidden>Sair</button><span class="account-status" id="account-status" role="status"></span></div></div></header>
 <main>
 <section id="access-panel" class="editor" aria-labelledby="access-title" hidden>
   <h2 id="access-title">Permissões da vitrine</h2>
