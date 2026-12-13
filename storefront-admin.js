@@ -6,7 +6,7 @@ import {
 import {
   collection, doc, getDocFromServer, getFirestore, onSnapshot, query, runTransaction, setDoc, where
 } from 'https://www.gstatic.com/firebasejs/13.5.0/firebase-firestore.js';
-import { createImageSearch } from './product-image-search.js?v=2';
+import { createImageSearch, googleImageSearchUrl } from './product-image-search.js?v=3';
 
 const app = initializeApp({
   apiKey: 'AIzaSyCbJmUTWTTEurzWSopTu0Z67pUHfWHvBQI',
@@ -293,8 +293,7 @@ function addProduct(product = {}, focus = false) {
   function updateProductName() {
     const name = inputs.name.value.trim();
     legend.textContent = name || 'Novo produto';
-    const query = new URLSearchParams({ q: name, udm: '2', hl: 'pt-BR' });
-    google.href = 'https://www.google.com/search?' + query;
+    google.href = googleImageSearchUrl(name);
   }
   inputs.name.addEventListener('input', updateProductName);
   updateProductName();

@@ -1,5 +1,6 @@
 const commonsHost = 'commons.wikimedia.org';
 const imageHost = 'upload.wikimedia.org';
+const thumbnailHost = 'thumb.wikimedia.org';
 const searchAliases = new Map([
   ['maca', 'apple fruit'], ['maca vermelha', 'red apple fruit'], ['banana', 'banana fruit'],
   ['laranja', 'orange fruit'], ['tomate', 'tomato fruit'], ['batata', 'raw potatoes'],
@@ -15,20 +16,46 @@ const searchAliases = new Map([
   ['amaciante', 'fabric softener'], ['detergente', 'dishwashing liquid']
 ]);
 
-function termsFor(term) {
-  const folded = term.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
-  const product = folded.replace(/\s+(?:\d+(?:[.,]\d+)?\s*(?:kg|g|ml|l|unidades?))$/u, '').trim();
-  const alias = searchAliases.get(product);
-  const cleaned = term.replace(/["|]/g, ' ').replace(/\s+/g, ' ').trim();
-  return alias ? [alias, cleaned] : [cleaned];
+const potatoNames = new Set(['batata', 'batatas', 'batata inglesa', 'batatas inglesas', 'batata branca']);
+const potatoPhoto = {
+  url: 'https://upload.wikimedia.org/wikipedia/commons/f/f3/Potatoes.jpg',
+  title: 'Batata inglesa in natura'
+};
+const contextWords = new Set(['raw', 'fruit', 'vegetable', 'food']);
+const unrelatedTitle = /\b(?:logo|logotipo|flag|bandeira|portrait|retrato|football|soccer|stadium|estadio|map|mapa|aerial|illustration|ilustracao|drawing|desenho|icon|icone|festival|vendor|microscope|microscopy|micrograph|figure|figura|kit|titel op object)\b/u;
+const processedProduce = /\b(?:chips|fries|fried|frita|fritas|salad|salada|soup|sopa|cooked|cozida|baked|roasted|mashed|pure|receita|recipe|wine|vinho|juice|suco|cake|bolo)\b/u;
+const unrelatedPotato = /\b(?:sweet|doce|flower|flor|leaf|leaves|folhas|sprout|sprouts|sprouted|parasitism|amyloplasts|stained|disease|blight)\b/u;
+const produceNames = /\b(?:apples?|bananas?|oranges?|tomato(?:es)?|potato(?:es)?|tangerines?|avocados?|onions?|carrots?|mango(?:es|s)?|lettuce)\b/gu;
+
+function normalize(value) {
+  return value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 }
 
+function productNameOnly(term) {
+  return normalize(term.replace(/\s+\d+(?:[.,]\d+)?\s*(?:kg|g|ml|l|unid\.?|unidades?)\s*$/iu, ''));
+}
 
-function secureLink(value, host) {
+function hasPhrase(value, phrase) {
+  return Boolean(phrase) && (' ' + value + ' ').includes(' ' + phrase + ' ');
+}
+
+function matchesAlias(title, alias) {
+  return alias.split(' ').filter(word => !contextWords.has(word)).every(word =>
+    hasPhrase(title, word) || hasPhrase(title, word + (word.endsWith('o') ? 'es' : 's'))
+  );
+}
+
+export function googleImageSearchUrl(term) {
+  return 'https://www.google.com/search?' + new URLSearchParams({ q: term.trim(), udm: '2', hl: 'pt-BR' });
+}
+
+function secureLink(value) {
   if (typeof value !== 'string') return '';
   try {
     const url = new URL(value.startsWith('//') ? 'https:' + value : value);
-    if (url.protocol === 'https:' && url.hostname === host && !url.username && !url.password) {
+    if (url.protocol === 'https:' && [imageHost, thumbnailHost].includes(url.hostname)
+      && !url.username && !url.password) {
       return url.href;
     }
   } catch {}
@@ -43,7 +70,7 @@ function asResult(page) {
   const requiresCredit = info.extmetadata?.AttributionRequired?.value === 'true';
   if (requiresCredit || !/^(CC0(?: 1\.0)?|public domain|domínio público)$/i.test(license)) return null;
 
-  const url = secureLink(info.thumburl || info.url, imageHost);
+  const url = secureLink(info.thumburl) || secureLink(info.url);
   if (!url) return null;
   return {
     url,
@@ -59,7 +86,7 @@ async function searchCommons(term, signal) {
     origin: '*',
     generator: 'search',
     gsrnamespace: '6',
-    gsrlimit: '24',
+    gsrlimit: '48',
     gsrsearch: term + ' filetype:bitmap haslicense:unrestricted',
     prop: 'imageinfo',
     iiprop: 'url|size|mime|extmetadata',
@@ -77,17 +104,35 @@ async function searchCommons(term, signal) {
   return (payload.query?.pages || [])
     .sort((left, right) => (left.index ?? 0) - (right.index ?? 0))
     .map(asResult)
-    .filter(Boolean)
-    .slice(0, 12);
+    .filter(Boolean);
+}
+
+function isMatchingTitle(result, product, alias) {
+  const title = normalize(result.title);
+  if (unrelatedTitle.test(title)) return false;
+  if (potatoNames.has(product)) {
+    return !processedProduce.test(title) && !unrelatedPotato.test(title)
+      && /\b(?:potato|potatoes|batata|batatas|solanum tuberosum)\b/u.test(title);
+  }
+  if (alias && /\b(?:fruit|vegetable)\b/u.test(alias)) {
+    const produce = title.match(produceNames) || [];
+    if (processedProduce.test(title) || produce.some(name => !matchesAlias(name, alias.split(' ').at(-2)))) {
+      return false;
+    }
+  }
+  return hasPhrase(title, product) || (alias && matchesAlias(title, alias));
 }
 
 export async function findProductImages(term, signal) {
-  for (const candidate of termsFor(term)) {
-    if (!candidate) continue;
-    const results = await searchCommons(candidate, signal);
-    if (results.length) return results;
-  }
-  return [];
+  const product = productNameOnly(term);
+  if (!product) return [];
+  const potato = potatoNames.has(product);
+  const alias = potato ? 'potato tubers' : searchAliases.get(product);
+  const results = await searchCommons(alias || '"' + product + '"', signal);
+  return results.filter(result =>
+    (!potato || !new URL(result.url).pathname.includes('/Potatoes.jpg'))
+    && isMatchingTitle(result, product, alias)
+  ).slice(0, 8);
 }
 
 export function createImageSearch(productName, ownImages, useImage) {
@@ -106,7 +151,12 @@ export function createImageSearch(productName, ownImages, useImage) {
   const button = document.createElement('button');
   button.type = 'button';
   button.textContent = 'Pesquisar fotos';
-  controls.append(label, button);
+  const google = document.createElement('a');
+  google.className = 'image-link';
+  google.target = '_blank';
+  google.rel = 'noopener noreferrer';
+  google.textContent = 'Google Imagens';
+  controls.append(label, button, google);
   const status = document.createElement('p');
   status.className = 'product-image-status';
   status.setAttribute('role', 'status');
@@ -116,15 +166,28 @@ export function createImageSearch(productName, ownImages, useImage) {
 
   let pending;
   let followsProductName = true;
-  query.addEventListener('input', () => { followsProductName = false; });
+  function resetSearch() {
+    pending?.abort();
+    pending = undefined;
+    button.removeAttribute('aria-busy');
+    gallery.replaceChildren();
+    status.textContent = '';
+  }
+  function updateGoogleLink() {
+    google.href = googleImageSearchUrl(query.value);
+  }
+  query.addEventListener('input', () => {
+    followsProductName = false;
+    resetSearch();
+    updateGoogleLink();
+  });
   details.addEventListener('toggle', () => {
-    if (details.open && followsProductName) query.value = productName().trim();
-    if (!details.open && pending) {
-      pending.abort();
-      pending = undefined;
-      button.removeAttribute('aria-busy');
-      status.textContent = '';
+    if (details.open && followsProductName && query.value !== productName().trim()) {
+      query.value = productName().trim();
+      resetSearch();
     }
+    if (!details.open && pending) resetSearch();
+    updateGoogleLink();
   });
 
   function choose(result) {
@@ -141,35 +204,39 @@ export function createImageSearch(productName, ownImages, useImage) {
     imageButton.setAttribute('aria-label', 'Escolher foto: ' + result.title);
     const picture = document.createElement('img');
     picture.src = result.url;
-    picture.alt = result.title;
+    picture.alt = '';
     picture.loading = 'lazy';
+    const title = document.createElement('span');
+    title.className = 'product-image-title';
+    title.textContent = result.title;
     const action = document.createElement('span');
     action.textContent = 'Usar foto';
-    imageButton.append(picture, action);
+    imageButton.append(picture, title, action);
     imageButton.addEventListener('click', () => choose(result));
-    picture.addEventListener('error', () => { card.hidden = true; });
+    picture.addEventListener('error', () => {
+      card.remove();
+      if (!pending && !gallery.childElementCount) status.textContent = emptyMessage;
+    });
     card.append(imageButton);
     return card;
   }
 
+  const emptyMessage = 'Nenhuma foto compatível encontrada. Use o Google Imagens ou envie um arquivo.';
   async function search() {
     const term = query.value.trim();
-    if (pending) pending.abort();
-    gallery.replaceChildren();
-    if (term.length < 2) {
-      pending = undefined;
-      button.removeAttribute('aria-busy');
+    resetSearch();
+    const product = productNameOnly(term);
+    if (product.length < 2) {
       status.textContent = 'Digite pelo menos duas letras do nome do produto.';
       return;
     }
     const request = new AbortController();
     pending = request;
     button.setAttribute('aria-busy', 'true');
-    const normalized = value => value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
-    const searchTerm = normalized(term);
-    const examples = ownImages.filter(product =>
-      product.url && normalized(product.title).includes(searchTerm)
+    const examples = ownImages.filter(example =>
+      example.url && productNameOnly(example.title) === product
     ).slice(0, 4);
+    if (potatoNames.has(product)) examples.push(potatoPhoto);
     gallery.append(...examples.map(displayResult));
     status.textContent = 'Buscando fotos…';
     const timeout = setTimeout(() => request.abort(), 12000);
@@ -177,14 +244,14 @@ export function createImageSearch(productName, ownImages, useImage) {
       const results = await findProductImages(term, request.signal);
       if (pending !== request || !details.isConnected) return;
       gallery.append(...results.map(displayResult));
-      status.textContent = results.length || examples.length
+      status.textContent = gallery.childElementCount
         ? 'Escolha uma foto para o produto.'
-        : 'Nenhuma foto disponível. Tente um nome mais genérico, como “maçã” ou “frango”.';
+        : emptyMessage;
     } catch {
       if (pending === request && details.isConnected) {
-        status.textContent = examples.length
-          ? 'Escolha uma das fotos disponíveis ou envie uma nova.'
-          : 'A busca está indisponível agora. Tente novamente ou envie uma foto.';
+        status.textContent = gallery.childElementCount
+          ? 'Escolha uma foto disponível ou use o Google Imagens.'
+          : 'A busca interna está indisponível. Use o Google Imagens ou envie um arquivo.';
       }
     } finally {
       clearTimeout(timeout);
