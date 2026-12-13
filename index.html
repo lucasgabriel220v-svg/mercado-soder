@@ -129,11 +129,24 @@ body:has(.product-screen[open]){overflow:hidden}
 .editor-ai label{margin:12px 0}
 .editor-ai select{width:100%;font:inherit;border-radius:6px}
 .editor-ai::backdrop{background:#102719a0}
-.profile-dialog{width:min(360px,calc(100% - 28px));max-height:calc(100% - 28px);margin:auto;padding:20px;text-align:center;overflow:auto}
+.profile-dialog{width:min(380px,calc(100% - 28px));max-height:calc(100% - 28px);margin:auto;padding:20px;text-align:center;overflow:auto}
+.profile-dialog:has(#profile-metrics[open]){width:min(650px,calc(100% - 28px))}
 .profile-dialog::backdrop{background:#102719a0}
 .profile-dialog img{display:block;width:min(220px,100%);height:auto;margin:12px auto;border-radius:8px;background:#fff}
 .profile-dialog .editor-actions{justify-content:center}
 .profile-dialog a{color:inherit}
+.profile-metrics{text-align:left;border-top:1px solid #39705a55;margin-top:14px;padding-top:12px}
+.profile-metrics label{margin:12px 0}
+.profile-metrics select{width:100%;font:inherit}
+.metrics-totals{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin:12px 0}
+.metrics-totals strong{display:block;font-size:23px}
+.metrics-totals div{border:1px solid #39705a55;border-radius:8px;padding:9px;font-size:13px}
+.metrics-display{overflow:auto;max-height:280px;font-size:13px}
+.metrics-display table{width:100%;border-collapse:collapse;text-align:left}
+.metrics-display :is(th,td){border-bottom:1px solid #39705a55;padding:6px;white-space:nowrap}
+.metrics-display ul{margin:0;padding:0;list-style:none}
+.metrics-display li{display:grid;grid-template-columns:minmax(72px,1fr) 2fr auto;gap:8px;align-items:center;padding:4px 0}
+.metrics-display progress{width:100%;accent-color:#39705a}
 .profile-share-options{display:grid;gap:8px;font-size:13px;margin:8px 0}
 @media(max-width:620px){.product-screen-layout{grid-template-columns:1fr}.product-screen-layout img{max-height:42vh}}
 @media(max-width:350px){.products{grid-template-columns:1fr}.search{min-width:0;width:100%;flex-basis:100%}}
@@ -386,6 +399,33 @@ body:has(.product-image-search[open]){overflow:hidden}
     <a id="site-url-whatsapp" target="_blank" rel="noopener noreferrer">Enviar link pelo WhatsApp</a>
   </div>
   <p id="site-share-status" class="editor-help" role="status"></p>
+  <details id="profile-metrics" class="profile-metrics" hidden>
+    <summary>Métricas do site</summary>
+    <p id="metrics-status" class="editor-help" role="status"></p>
+    <div id="metrics-data" hidden>
+      <div id="metrics-totals" class="metrics-totals"></div>
+      <label>Visualização
+        <select id="metrics-view">
+          <option value="monthly">Barras por mês</option>
+          <option value="table">Tabela mensal</option>
+          <option value="daily">Barras por dia neste mês</option>
+          <option value="sources">Origem dos compartilhamentos no mês</option>
+        </select>
+      </label>
+      <label id="metrics-type-label">Métrica para as barras
+        <select id="metrics-type">
+          <option value="visits">Acessos</option>
+          <option value="shares">Compartilhamentos</option>
+        </select>
+      </label>
+      <div id="metrics-display" class="metrics-display"></div>
+      <div class="editor-actions">
+        <button type="button" id="metrics-reset">Zerar resumo do mês</button>
+      </div>
+      <p class="editor-help">O histórico mantém os totais. A virada do mês abre uma nova contagem no horário de Brasília.</p>
+      <p class="editor-help">Acessos são agrupados por navegador em intervalos de 30 minutos. No WhatsApp, a contagem registra o clique de compartilhamento.</p>
+    </div>
+  </details>
   <div class="editor-actions">
     <button type="button" id="profile-close">Fechar</button>
     <button type="button" id="sign-out">Sair da conta</button>
@@ -788,8 +828,9 @@ search.addEventListener('input', renderProducts);
 sort.addEventListener('change', renderProducts);
 </script>
 <script type="module" src="./offer-notifications.js?v=2"></script>
-<script type="module" src="./storefront-admin.js?v=18"></script>
+<script type="module" src="./storefront-admin.js?v=19"></script>
 <script type="module" src="./editor-ai.js?v=1"></script>
 <script type="module" src="./site-share.js?v=1"></script>
+<script type="module" src="./site-analytics.js?v=1"></script>
 </body>
 </html>

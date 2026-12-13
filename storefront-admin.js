@@ -683,6 +683,8 @@ byId('profile-close').addEventListener('click', () => profileDialog.close());
 
 function displayEditorAccess(canEdit) {
   authorized = canEdit;
+  view.analyticsCanRead = canEdit;
+  window.dispatchEvent(new Event('soder-editor-access'));
   editButton.hidden = !canEdit;
   if (!canEdit) closeEditor();
   accountStatus.textContent = auth.currentUser && !canEdit ? 'Acesso de visualização.' : '';

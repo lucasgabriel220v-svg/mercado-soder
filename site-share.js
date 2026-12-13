@@ -29,6 +29,7 @@ share.addEventListener('click', async () => {
     if (data && navigator.canShare?.(data)) {
       options.hidden = true;
       await navigator.share(data);
+      window.dispatchEvent(new CustomEvent('soder-site-share', { detail: 'qr' }));
       return;
     }
   } catch (error) {

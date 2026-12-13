@@ -100,3 +100,5 @@ async function sendOffers(revision, storeId, offers) {
     throw error;
   }
 }
+
+export { recordStorefrontMetric, readStorefrontAnalytics, resetStorefrontAnalytics } from './site-analytics.js';
