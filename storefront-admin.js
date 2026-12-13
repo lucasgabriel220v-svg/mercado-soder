@@ -538,35 +538,6 @@ function closeEditor() {
   editStatus.textContent = '';
 }
 
-view.promotionDraftContext = () => {
-  if (!authorized || publishing || editor.hidden || activeStore < 0) return null;
-  return {
-    storeId: drafts[activeStore].content.storeId,
-    attempt: editorAttempt,
-    storeName: storeName.value.trim()
-  };
-};
-
-view.appendPromotionDraft = (context, products, period) => {
-  const current = view.promotionDraftContext();
-  if (!current || current.attempt !== context.attempt || current.storeId !== context.storeId) {
-    throw new Error('Abra a loja novamente para continuar.');
-  }
-  validate({ copy: drafts[activeStore].content.copy, products });
-  if (productList.children.length + products.length > maximumProducts) {
-    throw new Error('A loja aceita até 80 produtos. Selecione menos itens.');
-  }
-
-  products.forEach(product => addProduct(product));
-  if (period) {
-    promotionStart.value = period.start;
-    promotionEnd.value = period.end;
-  }
-  editStatus.textContent = products.length === 1
-    ? '1 produto adicionado ao rascunho.'
-    : products.length + ' produtos adicionados ao rascunho.';
-};
-
 function setPublishing(value) {
   publishing = value;
   for (const field of form.querySelectorAll('button, input, textarea')) field.disabled = value;

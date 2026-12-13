@@ -125,15 +125,6 @@ body:has(.product-screen[open]){overflow:hidden}
 .product-screen h2{font:500 clamp(30px,5vw,52px)/1.1 Georgia,serif;margin:8px 0;overflow-wrap:anywhere}
 .product-screen p{margin:10px 0;overflow-wrap:anywhere}
 .product-screen .offer-share{padding:10px 0}
-.promotion-editor{width:min(790px,calc(100% - 28px));max-height:calc(100% - 28px);margin:auto;padding:20px;overflow:auto;overscroll-behavior:contain}
-.promotion-editor::backdrop{background:#102719a0}
-.promotion-header{display:flex;align-items:start;justify-content:space-between;gap:12px}
-.promotion-editor :is(.promotion-source,.promotion-original){overflow-wrap:anywhere;white-space:pre-wrap}
-.promotion-editor .promotion-source{min-height:115px}
-.promotion-editor .promotion-original{margin:8px 0;font-size:12px}
-.promotion-editor .promotion-include{display:flex;align-items:center;gap:8px;padding:8px 0}
-.promotion-editor .promotion-include input{width:16px;height:16px}
-.promotion-editor [aria-invalid="true"]{outline:2px solid #c83f45}
 .profile-dialog{width:min(380px,calc(100% - 28px));max-height:calc(100% - 28px);margin:auto;padding:20px;text-align:center;overflow:auto}
 .profile-dialog:has(#profile-metrics[open]){width:min(650px,calc(100% - 28px))}
 .profile-dialog::backdrop{background:#102719a0}
@@ -314,7 +305,6 @@ body:has(.product-image-search[open]){overflow:hidden}
     <div class="store-editor-toolbar">
       <div id="editor-stores" class="store-tabs" role="group" aria-label="Lojas para editar"></div>
       <button type="button" id="add-store">Adicionar aba</button>
-      <button type="button" id="open-promotion-assistant">Montar promoção</button>
     </div>
     <p id="editor-no-stores" class="editor-help" hidden>Nenhuma aba cadastrada. Use Adicionar aba para criar uma vitrine.</p>
     <div id="editor-store-fields">
@@ -391,38 +381,6 @@ body:has(.product-image-search[open]){overflow:hidden}
       <p id="product-screen-description"></p>
       <p id="product-screen-validity" class="note"></p>
       <a id="product-screen-share" class="offer-share" target="_blank" rel="noopener noreferrer">Compartilhar no WhatsApp</a>
-    </div>
-  </div>
-</dialog>
-<dialog id="promotion-assistant" class="editor promotion-editor" aria-labelledby="promotion-title">
-  <div class="promotion-header">
-    <div>
-      <h2 id="promotion-title">Montar promoção</h2>
-      <p id="promotion-store" class="editor-help"></p>
-    </div>
-    <button type="button" id="promotion-close">Fechar</button>
-  </div>
-  <label>Produtos e preços, um por linha
-    <textarea id="promotion-source" class="promotion-source" maxlength="5000"
-      placeholder="Batata inglesa — R$ 4,99/kg&#10;Amaciante 2 L — R$ 12,90" autofocus></textarea>
-  </label>
-  <div class="editor-actions">
-    <button type="button" id="promotion-organize">Organizar lista</button>
-    <button type="button" id="promotion-openai" disabled>Gerar com OpenAI</button>
-  </div>
-  <p id="promotion-backend-status" class="editor-help"></p>
-  <p id="promotion-status" class="editor-help" role="status"></p>
-  <div id="promotion-review" hidden>
-    <fieldset>
-      <legend>Datas de validade das ofertas desta loja (opcional)</legend>
-      <div class="editor-grid">
-        <label>Início <input id="draft-promotion-start" type="date" min="1900-01-01" max="9999-12-31"></label>
-        <label>Fim <input id="draft-promotion-end" type="date" min="1900-01-01" max="9999-12-31"></label>
-      </div>
-    </fieldset>
-    <div id="promotion-rows"></div>
-    <div class="editor-actions">
-      <button type="button" class="primary" id="promotion-apply" disabled>Adicionar ao rascunho</button>
     </div>
   </div>
 </dialog>
@@ -847,9 +805,8 @@ search.addEventListener('input', renderProducts);
 sort.addEventListener('change', renderProducts);
 </script>
 <script type="module" src="./offer-notifications.js?v=2"></script>
-<script type="module" src="./storefront-admin.js?v=20"></script>
+<script type="module" src="./storefront-admin.js?v=21"></script>
 <script type="module" src="./site-share.js?v=1"></script>
 <script type="module" src="./site-analytics.js?v=1"></script>
-<script type="module" src="./promotion-assistant.js?v=1"></script>
 </body>
 </html>

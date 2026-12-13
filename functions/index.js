@@ -102,4 +102,3 @@ async function sendOffers(revision, storeId, offers) {
 }
 
 export { recordStorefrontMetric, readStorefrontAnalytics, resetStorefrontAnalytics } from './site-analytics.js';
-export { draftStorefrontPromotions } from './openai-promotions.js';
