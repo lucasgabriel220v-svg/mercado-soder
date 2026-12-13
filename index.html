@@ -77,6 +77,10 @@ footer{background:#173f32;color:#f7f4e9;padding:28px 24px}.footer-inner{max-widt
 .editor legend{padding:0 6px;font-weight:700}
 .editor .featured-choice{display:flex;align-items:center;gap:8px;margin-top:12px}
 .editor .featured-choice input{width:16px;height:16px;margin:0;accent-color:#173f32}
+.store-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 16px}
+.editor .store-tabs button[aria-pressed="true"]{background:#173f32;color:#fff}
+.editor .store-visibility{display:flex;align-items:center;gap:8px}
+.editor .store-visibility input{width:16px;height:16px;margin:0;accent-color:#173f32}
 .editor-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:14px}
 .editor [role="status"]{margin-bottom:0}
 .editor #editor-access-list{padding:0;list-style:none}.editor #editor-access-list li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid #ece9df;overflow-wrap:anywhere}.editor #access-form{margin-bottom:24px}.editor #editor-email{max-width:420px}
@@ -121,8 +125,16 @@ body:has(.product-image-search[open]){overflow:hidden}
 <section id="storefront-editor" class="editor" aria-labelledby="editor-title" hidden>
   <h2 id="editor-title">Editar Mercado Soder</h2>
   <form id="editor-form">
+    <div id="editor-stores" class="store-tabs" role="group" aria-label="Lojas para editar"></div>
     <fieldset>
-      <legend>Validade de todas as ofertas</legend>
+      <legend>Aba da loja</legend>
+      <div class="editor-grid">
+        <label>Nome da aba <input id="store-name" type="text" maxlength="60" required></label>
+        <label class="store-visibility"><input id="store-visible" type="checkbox"> Mostrar aba na vitrine</label>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>Validade das ofertas desta loja</legend>
       <div class="editor-grid">
         <label>Início <input id="promotion-start" type="date" min="1900-01-01" max="9999-12-31"></label>
         <label>Fim <input id="promotion-end" type="date" min="1900-01-01" max="9999-12-31"></label>
@@ -146,10 +158,14 @@ body:has(.product-image-search[open]){overflow:hidden}
     </div>
   </form>
 </section>
+<nav id="store-tabs" class="store-tabs" aria-label="Ofertas por loja" hidden></nav>
+<p id="stores-status" class="empty" role="status">Carregando ofertas…</p>
+<div id="store-offers" hidden>
 <section class="hero"><div><div class="eyebrow" data-copy="eyebrow">Ofertas da semana</div><h1 data-copy="headline">Preço bom é<br>no Mercado Soder.</h1><p data-copy="heroText">Veja as promoções disponíveis, confira os preços e escolha seus produtos favoritos. As ofertas estão organizadas para facilitar sua consulta.</p></div><div class="validity"><span>Promoção válida</span><strong data-copy="validityDays">11 a 13</strong><span data-copy="validityMonth">De dezembro de 2026</span></div></section>
 <div class="controls"><div class="search"><input id="search" type="search" aria-label="Buscar ofertas" placeholder="Buscar uma oferta ou produto..."></div><select id="sort" aria-label="Ordenar ofertas"><option value="featured">Ofertas em destaque</option><option value="low">Menor preço</option><option value="high">Maior preço</option></select></div>
 <div class="categories" id="category-list"><button class="category active" data-category="Todos">Todas as ofertas</button><button class="category" data-category="Carnes">Carnes</button><button class="category" data-category="Aves">Aves</button><button class="category" data-category="Embutidos">Embutidos</button><button class="category" data-category="Limpeza">Limpeza</button></div>
 <section><div class="section-title"><div><h2 data-copy="sectionTitle">Ofertas do fim de semana</h2><p data-copy="sectionText">Confira os produtos e preços do nosso cartaz promocional.</p></div><span class="count" id="count" role="status"></span></div><div class="products" id="products"></div></section>
+</div>
 </main>
 <footer><div class="footer-inner"><div class="brand"><div class="mark" data-copy="mark">S</div><div><div class="brand-name" data-copy="brand">Soder</div><div class="brand-sub" data-copy="location">Mercado · Menino Deus</div></div></div><p data-copy="footerNote">Preços válidos de 11 a 13/12/2026, conforme disponibilidade.<br>Consulte a loja para confirmar estoque e condições.</p></div></footer>
 </div>
@@ -182,13 +198,22 @@ const initialCopy = {
   "productNote": "Oferta válida de 11 a 13 de dezembro de 2026",
   "footerNote": "Preços válidos de 11 a 13/12/2026, conforme disponibilidade.\nConsulte a loja para confirmar estoque e condições."
 };
-let current = { copy: initialCopy, products: initialProducts };
+const initialContent = { copy: initialCopy, products: initialProducts, period: { start: '2026-12-11', end: '2026-12-13' } };
+const defaultStoreNames = ['Menino Deus', 'Loja 2', 'Loja 3'];
+let current = initialContent;
+let selectedStore = 0;
 let selectedCategory = '';
 const search = document.getElementById('search');
 const sort = document.getElementById('sort');
 const categories = document.getElementById('category-list');
 const results = document.getElementById('products');
 const count = document.getElementById('count');
+const storeTabs = document.getElementById('store-tabs');
+const storeOffers = document.getElementById('store-offers');
+const storesStatus = document.getElementById('stores-status');
+const footerNote = document.querySelector('[data-copy="footerNote"]');
+const validity = document.querySelector('.validity');
+footerNote.hidden = true;
 const money = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 
 function element(tag, className, value) {
@@ -291,6 +316,49 @@ function renderProducts() {
   }
 }
 
+function listStores(content) {
+  return defaultStoreNames.map((name, index) => {
+    const blank = {
+      copy: {
+        ...initialCopy, location: '', validityDays: '', validityMonth: '', productNote: '',
+        pageTitle: 'Mercado Soder | Ofertas',
+        topline: 'Mercado Soder · Ofertas especiais',
+        sectionTitle: 'Ofertas da loja',
+        sectionText: 'Confira os produtos e preços desta loja.',
+        footerNote: 'Consulte a loja para confirmar estoque e condições.'
+      },
+      products: []
+    };
+    const saved = index === 0 ? content : content.branches?.[index - 1];
+    return { ...(saved ?? blank), storeName: saved?.storeName ?? name, visible: saved?.visible ?? index === 0 };
+  });
+}
+
+function showStore(store, index) {
+  if (selectedStore !== index) {
+    selectedCategory = '';
+    search.value = '';
+  }
+  selectedStore = index;
+  current = store;
+  document.title = store.copy.pageTitle;
+  search.placeholder = store.copy.searchPlaceholder;
+  for (const item of document.querySelectorAll('[data-copy]')) {
+    item.textContent = item.dataset.copy === 'location'
+      ? store.copy.location || store.storeName
+      : store.copy[item.dataset.copy];
+  }
+  validity.hidden = !store.copy.validityDays && !store.copy.validityMonth;
+  renderCategories();
+  renderProducts();
+}
+
+function showStoreStatus(message) {
+  storeTabs.hidden = storeOffers.hidden = footerNote.hidden = true;
+  storesStatus.hidden = false;
+  storesStatus.textContent = message;
+}
+
 window.soderStorefront = {
   fields: {
   "mark": "Letra ou sigla da marca",
@@ -311,25 +379,46 @@ window.soderStorefront = {
   "productNote": "Validade nos cartões",
   "footerNote": "Informações do rodapé"
 },
-  initial: { copy: initialCopy, products: initialProducts, period: { start: '2026-12-11', end: '2026-12-13' } },
+  initial: initialContent,
+  listStores,
   safeImage,
   displayImage,
+  unavailable() {
+    showStoreStatus('Não foi possível carregar as ofertas. Atualize a página para tentar novamente.');
+  },
   display(content) {
-    current = content;
-    document.title = content.copy.pageTitle;
-    search.placeholder = content.copy.searchPlaceholder;
-    for (const item of document.querySelectorAll('[data-copy]')) {
-      item.textContent = content.copy[item.dataset.copy];
+    const visible = listStores(content).map((store, index) => ({ store, index })).filter(({ store }) => store.visible);
+    storeTabs.replaceChildren();
+    if (!visible.length) {
+      results.replaceChildren();
+      showStoreStatus('Nenhuma loja está exibindo ofertas no momento.');
+      return;
     }
-    renderCategories();
-    renderProducts();
+    const active = visible.find(({ index }) => index === selectedStore) ?? visible[0];
+    for (const { store, index } of visible) {
+      const button = element('button', 'category', store.storeName);
+      button.type = 'button';
+      button.setAttribute('aria-pressed', String(index === active.index));
+      button.classList.toggle('active', index === active.index);
+      button.addEventListener('click', () => {
+        for (const tab of storeTabs.children) {
+          tab.setAttribute('aria-pressed', String(tab === button));
+          tab.classList.toggle('active', tab === button);
+        }
+        showStore(store, index);
+      });
+      storeTabs.append(button);
+    }
+    storeTabs.hidden = false;
+    storesStatus.hidden = true;
+    storeOffers.hidden = footerNote.hidden = false;
+    showStore(active.store, active.index);
   }
 };
 
 search.addEventListener('input', renderProducts);
 sort.addEventListener('change', renderProducts);
-window.soderStorefront.display(current);
 </script>
-<script type="module" src="./storefront-admin.js?v=11"></script>
+<script type="module" src="./storefront-admin.js?v=12"></script>
 </body>
 </html>

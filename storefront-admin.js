@@ -38,6 +38,9 @@ const accessStatus = byId('access-status');
 const grantButton = byId('grant-access');
 const members = collection(database, 'editors');
 const form = byId('editor-form');
+const storeTabs = byId('editor-stores');
+const storeName = byId('store-name');
+const storeVisible = byId('store-visible');
 const productList = byId('editor-products');
 const categoryList = byId('offer-categories');
 const promotionStart = byId('promotion-start');
@@ -69,7 +72,8 @@ let permissionBusy = false;
 let stopOwnPermission = () => {};
 let stopPermissionList = () => {};
 let draftRevision = 0;
-let previousCopy = view.initial.copy;
+let drafts = [];
+let activeStore = -1;
 let loginAttempt = 0;
 let editorAttempt = 0;
 let publishing = false;
@@ -101,6 +105,14 @@ function validate(content) {
     }
   }
   return content;
+}
+
+function validateStore(store) {
+  if (typeof store.storeName !== 'string' || !store.storeName.trim() || store.storeName.length > 60
+    || typeof store.visible !== 'boolean') {
+    throw new Error('Confira o nome e a visibilidade da aba.');
+  }
+  return validate(store);
 }
 
 function dateOnly(value) {
@@ -149,8 +161,11 @@ function readSnapshot(snapshot) {
     throw new Error('A versão do conteúdo publicado é inválida.');
   }
   const saved = JSON.parse(content);
+  const [primary, ...branches] = view.listStores(saved).map(store =>
+    validateStore({ ...store, copy: { ...view.initial.copy, ...store.copy } })
+  );
   return {
-    content: validate({ ...saved, copy: { ...view.initial.copy, ...saved.copy } }),
+    content: { ...primary, branches },
     revision
   };
 }
@@ -338,6 +353,79 @@ function addProduct(product = {}, focus = false) {
   if (focus) inputs.name.focus();
 }
 
+function storePeriod(store) {
+  const defaultDates = dateCopyFields.every(key => store.copy[key] === view.initial.copy[key]);
+  return store.period ?? (defaultDates ? view.initial.period : undefined);
+}
+
+function updateStoreTab() {
+  const button = storeTabs.children[activeStore];
+  button.textContent = (storeName.value.trim() || 'Loja ' + (activeStore + 1))
+    + (storeVisible.checked ? '' : ' · oculta');
+}
+
+function storeDraft() {
+  if (activeStore < 0) return;
+  drafts[activeStore].fields = {
+    name: storeName.value,
+    visible: storeVisible.checked,
+    start: promotionStart.value,
+    end: promotionEnd.value,
+    notesOpen: copyList.parentElement.open,
+    copy: [...copyList.children],
+    products: [...productList.children]
+  };
+}
+
+function selectStore(index) {
+  if (activeStore === index) return;
+  storeDraft();
+  activeStore = index;
+  const { content, fields } = drafts[index];
+  const period = storePeriod(content);
+  storeName.value = fields?.name ?? content.storeName;
+  storeVisible.checked = fields?.visible ?? content.visible;
+  promotionStart.value = fields?.start ?? period?.start ?? '';
+  promotionEnd.value = fields?.end ?? period?.end ?? '';
+  promotionStart.required = promotionEnd.required = Boolean(period);
+  previousValidity.hidden = Boolean(period) || !content.copy.productNote;
+  previousValidity.textContent = content.copy.productNote;
+  copyList.replaceChildren(...(fields?.copy ?? []));
+  productList.replaceChildren(...(fields?.products ?? []));
+  copyList.parentElement.open = fields?.notesOpen ?? false;
+  if (!fields) {
+    for (const [key, label] of Object.entries(view.fields)) {
+      if (dateCopyFields.includes(key)) continue;
+      const compact = ['mark', 'pageTitle', 'offerBadge', 'searchPlaceholder'].includes(key);
+      const value = key === 'footerNote' && period ? footerWithoutDates(content.copy[key]) : content.copy[key];
+      const field = labeledField(label, key, value, compact ? 'text' : 'textarea', key === 'mark' ? 3 : 500);
+      field.input.required = key === 'mark' || key === 'pageTitle';
+      copyList.append(field.label);
+    }
+    content.products.forEach(product => addProduct(product));
+  }
+  const categories = [...productList.querySelectorAll('[name="category"]')].map(input => input.value.trim()).filter(Boolean);
+  categoryList.replaceChildren(...[...new Set(categories)].map(name => {
+    const option = document.createElement('option');
+    option.value = name;
+    return option;
+  }));
+  for (const [position, button] of [...storeTabs.children].entries()) {
+    button.setAttribute('aria-pressed', String(position === index));
+  }
+  updateStoreTab();
+}
+
+function readStoreDraft() {
+  let copy = { ...drafts[activeStore].content.copy, ...Object.fromEntries([...copyList.querySelectorAll('input, textarea')].map(input =>
+    [input.name, input.value.trim()]
+  )) };
+  const period = readPeriod();
+  if (period) copy = updatePromotionCopy(copy, period.start, period.end);
+  const products = [...productList.children].map(card => card.readOffer());
+  return validateStore({ storeName: storeName.value.trim(), visible: storeVisible.checked, copy, products, ...(period && { period }) });
+}
+
 async function openEditor() {
   const attempt = ++editorAttempt;
   editButton.disabled = true;
@@ -346,33 +434,17 @@ async function openEditor() {
     const { content, revision } = readSnapshot(await getDocFromServer(storefront));
     if (!authorized || attempt !== editorAttempt) return;
     draftRevision = revision;
-    previousCopy = content.copy;
-    const defaultDates = dateCopyFields.every(key => content.copy[key] === view.initial.copy[key]);
-    const period = content.period ?? (defaultDates ? view.initial.period : undefined);
-    promotionStart.value = period?.start ?? '';
-    promotionEnd.value = period?.end ?? '';
-    promotionStart.required = promotionEnd.required = Boolean(period);
-    previousValidity.hidden = Boolean(period) || !content.copy.productNote;
-    previousValidity.textContent = content.copy.productNote;
-    categoryList.replaceChildren(...[...new Set(content.products.map(product => product.category))].map(name => {
-      const option = document.createElement('option');
-      option.value = name;
-      return option;
+    view.display(content);
+    activeStore = -1;
+    drafts = view.listStores(content).map(store => ({ content: store }));
+    storeTabs.replaceChildren(...drafts.map(({ content }, index) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = content.storeName + (content.visible ? '' : ' · oculta');
+      button.addEventListener('click', () => selectStore(index));
+      return button;
     }));
-    copyList.replaceChildren();
-    copyList.parentElement.open = false;
-    for (const [key, label] of Object.entries(view.fields)) {
-      if (dateCopyFields.includes(key)) continue;
-      const compact = ['mark', 'pageTitle', 'offerBadge', 'searchPlaceholder'].includes(key);
-      const value = key === 'footerNote' && period
-        ? footerWithoutDates(content.copy[key])
-        : content.copy[key];
-      const field = labeledField(label, key, value, compact ? 'text' : 'textarea', key === 'mark' ? 3 : 500);
-      field.input.required = key === 'mark' || key === 'pageTitle';
-      copyList.append(field.label);
-    }
-    productList.replaceChildren();
-    content.products.forEach(product => addProduct(product));
+    selectStore(0);
     editor.hidden = false;
     editStatus.textContent = '';
     editor.scrollIntoView({ block: 'start' });
@@ -390,6 +462,9 @@ function closeEditor() {
   ++editorAttempt;
   editor.hidden = true;
   editButton.disabled = false;
+  drafts = [];
+  activeStore = -1;
+  storeTabs.replaceChildren();
   copyList.replaceChildren();
   productList.replaceChildren();
   editStatus.textContent = '';
@@ -413,14 +488,20 @@ form.addEventListener('submit', async event => {
   if (!authorized || publishing || !form.reportValidity()) return;
   const attempt = editorAttempt;
   const revision = draftRevision;
+  const selected = activeStore;
   try {
-    let copy = { ...previousCopy, ...Object.fromEntries([...copyList.querySelectorAll('input, textarea')].map(input =>
-      [input.name, input.value.trim()]
-    )) };
-    const period = readPeriod();
-    if (period) copy = updatePromotionCopy(copy, period.start, period.end);
-    const products = [...productList.children].map(card => card.readOffer());
-    const content = validate({ copy, products, ...(period && { period }) });
+    const stores = [];
+    for (const index of drafts.keys()) {
+      selectStore(index);
+      if (!form.reportValidity()) {
+        editStatus.textContent = 'Confira os campos da aba ' + (storeName.value.trim() || 'Loja ' + (index + 1)) + '.';
+        return;
+      }
+      stores.push(readStoreDraft());
+    }
+    selectStore(selected);
+    const [primary, ...branches] = stores;
+    const content = { ...primary, branches };
     const payload = JSON.stringify(content);
     if (new TextEncoder().encode(payload).length > contentLimit) {
       throw new Error('As fotos ultrapassaram o limite da vitrine. Remova algumas ou use links HTTPS.');
@@ -435,10 +516,10 @@ form.addEventListener('submit', async event => {
       transaction.set(storefront, { content: payload, revision: revision + 1 });
     });
     draftRevision = revision + 1;
-    previousCopy = copy;
     view.display(content);
     if (attempt === editorAttempt) {
-      if (period) {
+      for (const [index, store] of stores.entries()) drafts[index].content = store;
+      if (stores[activeStore].period) {
         promotionStart.required = promotionEnd.required = true;
         previousValidity.hidden = true;
       }
@@ -459,6 +540,8 @@ promotionStart.addEventListener('change', () => {
   if (!promotionEnd.value) promotionEnd.value = promotionStart.value;
 });
 addButton.addEventListener('click', () => addProduct({}, true));
+storeName.addEventListener('input', updateStoreTab);
+storeVisible.addEventListener('change', updateStoreTab);
 closeButton.addEventListener('click', closeEditor);
 editButton.addEventListener('click', () => {
   if (authorized && editor.hidden) openEditor();
@@ -614,5 +697,8 @@ onIdTokenChanged(auth, async user => {
 });
 
 getDocFromServer(storefront).then(snapshot => {
-  if (snapshot.exists() && draftRevision === 0) view.display(readSnapshot(snapshot).content);
-}).catch(error => console.warn('Não foi possível carregar a vitrine publicada.', error.code || error.message));
+  if (draftRevision === 0) view.display(readSnapshot(snapshot).content);
+}).catch(error => {
+  if (draftRevision === 0 && editor.hidden) view.unavailable();
+  console.warn('Não foi possível carregar a vitrine publicada.', error.code || error.message);
+});
