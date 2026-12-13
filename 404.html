@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Página indisponível | Mercado Soder</title>
+<script>
+const path = /^(.*\/)ofertas\/(loja-[a-z0-9-]{1,48})\/(oferta-[a-z0-9-]{1,48})\/?$/.exec(location.pathname);
+if (path) {
+  const store = new URL(location.origin);
+  store.pathname = path[1];
+  store.search = new URLSearchParams({ loja: path[2], oferta: path[3] });
+  location.replace(store.href);
+}
+</script>
+</head>
+<body>
+<p>Esta página não está disponível.</p>
+<a href="/mercado-soder/">Voltar ao Mercado Soder</a>
+</body>
+</html>

@@ -76,7 +76,7 @@ select{border:1px solid #deded4;border-radius:30px;padding:12px 15px;background:
 .tag.sponsored{position:static;display:inline-block;margin-top:4px;background:#e7eadf;color:#25342b}
 .info{padding:16px}.cat{font-size:10px;color:#8b9286;letter-spacing:.13em;text-transform:uppercase}
 h3{font:500 21px Georgia,serif;margin:7px 0 4px;overflow-wrap:anywhere}.desc{font-size:11px;color:#858b80;overflow-wrap:anywhere}
-.price-line{display:flex;align-items:baseline;gap:6px;margin-top:15px}.price{font-size:27px;font-weight:850;letter-spacing:-.04em;color:#173f32}.unit{font-size:12px;color:#788175}
+.price-line{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;margin-top:15px}.price{font-size:27px;font-weight:850;letter-spacing:-.04em;color:#173f32;overflow-wrap:anywhere}.unit{font-size:12px;color:#788175}
 .note{margin-top:12px;padding-top:10px;border-top:1px solid #eee9df;font-size:10px;color:#8a8f85}
 .empty{grid-column:1/-1;background:#fffdf8;padding:40px;text-align:center;border-radius:16px;color:#7b847a}
 footer{background:#173f32;color:#f7f4e9;padding:28px 24px}.footer-inner{max-width:1120px;margin:auto;display:flex;justify-content:space-between;gap:18px;align-items:center}footer p{font-size:11px;color:#d0d9d0;margin:0;text-align:right}
@@ -107,9 +107,37 @@ footer{background:#173f32;color:#f7f4e9;padding:28px 24px}.footer-inner{max-widt
 .store-visit p{margin:4px 0;font-size:13px;white-space:pre-line;overflow-wrap:anywhere}
 .store-visit a,.offer-share{color:#173f32;font-size:13px;font-weight:700;text-underline-offset:3px}
 .store-visit a{display:inline-block;padding:8px 0}
-.offer-share{display:inline-block;margin-top:12px;padding:4px 0}
+.offer-share{display:inline-flex;align-items:center;min-height:44px;margin-top:6px;padding:4px 0;overflow-wrap:anywhere}
+.product{position:relative}
+.offer-open{padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left}
+.offer-open::after{content:'';position:absolute;inset:0}
+.offer-share{position:relative;z-index:1}
 .product:focus{outline:2px solid #39705a;outline-offset:3px}
 #offer-link-status{padding:12px 14px}
+.product-screen{position:fixed;inset:0;width:100%;height:100%;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:var(--site-background);color:var(--site-on-background);overflow:auto}
+.product-screen::backdrop{background:var(--site-background)}
+body:has(.product-screen[open]){overflow:hidden}
+.product-screen-toolbar{position:sticky;top:0;z-index:2;background:var(--site-background);padding:calc(12px + env(safe-area-inset-top)) clamp(16px,5vw,48px) 12px;border-bottom:1px solid #39705a55}
+.product-screen-close{font:inherit;font-weight:700;padding:10px 12px;border:1px solid #39705a;border-radius:8px;background:transparent;color:inherit}
+.product-screen-layout{display:grid;max-width:1100px;margin:0 auto;padding:clamp(18px,5vw,48px);gap:clamp(18px,5vw,44px);align-items:center;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.product-screen-layout.no-image{grid-template-columns:minmax(0,1fr);max-width:740px}
+.product-screen-layout img{width:100%;max-height:62vh;object-fit:contain;border-radius:16px}
+.product-screen h2{font:500 clamp(30px,5vw,52px)/1.1 Georgia,serif;margin:8px 0;overflow-wrap:anywhere}
+.product-screen p{margin:10px 0;overflow-wrap:anywhere}
+.product-screen .offer-share{padding:10px 0}
+.editor-ai{width:min(540px,calc(100% - 28px));max-height:calc(100% - 28px);padding:20px;border-radius:16px;overflow:auto;overscroll-behavior:contain}
+.editor-ai label{margin:12px 0}
+.editor-ai select{width:100%;font:inherit;border-radius:6px}
+.editor-ai::backdrop{background:#102719a0}
+.profile-dialog{width:min(360px,calc(100% - 28px));max-height:calc(100% - 28px);margin:auto;padding:20px;text-align:center;overflow:auto}
+.profile-dialog::backdrop{background:#102719a0}
+.profile-dialog img{display:block;width:min(220px,100%);height:auto;margin:12px auto;border-radius:8px;background:#fff}
+.profile-dialog .editor-actions{justify-content:center}
+.profile-dialog a{color:inherit}
+.profile-share-options{display:grid;gap:8px;font-size:13px;margin:8px 0}
+@media(max-width:620px){.product-screen-layout{grid-template-columns:1fr}.product-screen-layout img{max-height:42vh}}
+@media(max-width:350px){.products{grid-template-columns:1fr}.search{min-width:0;width:100%;flex-basis:100%}}
+@media(prefers-reduced-motion:reduce){.product{transition:none}.product:hover{transform:none}}
 @media(max-width:480px){
   .header{display:grid;grid-template-columns:minmax(0,1fr) auto}
   .header-controls{grid-column:1/-1}
@@ -225,7 +253,7 @@ body:has(.product-image-search[open]){overflow:hidden}
 <div class="topline" data-copy="topline">Mercado Soder · Menino Deus · Ofertas especiais</div>
 <header><div class="header"><div class="brand"><div class="mark" data-copy="mark">S</div><div><div class="brand-name" data-copy="brand">Soder</div><div class="brand-sub" data-copy="location">Mercado · Menino Deus</div></div></div><div class="header-note" data-copy="headerNote">Confira as ofertas e economize nas compras da semana.</div><div class="header-controls">
 <button type="button" class="theme-toggle" id="theme-toggle" aria-pressed="false" hidden><span class="theme-dark-icon" aria-hidden="true">☾</span><span class="theme-light-icon" aria-hidden="true">☀</span> Modo escuro</button>
-<div class="account"><button type="button" id="google-sign-in" hidden>Entrar com Google</button><button type="button" class="primary" id="edit-storefront" hidden>Editar site</button><button type="button" id="manage-access" hidden>Permissões</button><button type="button" id="sign-out" hidden>Sair</button><span class="account-status" id="account-status" role="status"></span></div>
+<div class="account"><button type="button" id="google-sign-in" hidden>Entrar com Google</button><button type="button" class="primary" id="edit-storefront" hidden>Editar site</button><button type="button" id="manage-access" hidden>Permissões</button><button type="button" id="profile-toggle" aria-haspopup="dialog" hidden>Perfil</button><span class="account-status" id="account-status" role="status"></span></div>
 </div>
 <details id="offer-notifications" class="offer-notifications">
   <summary>
@@ -268,6 +296,7 @@ body:has(.product-image-search[open]){overflow:hidden}
     <div class="store-editor-toolbar">
       <div id="editor-stores" class="store-tabs" role="group" aria-label="Lojas para editar"></div>
       <button type="button" id="add-store">Adicionar aba</button>
+      <button type="button" id="open-editor-ai">Usar IA para escrever</button>
     </div>
     <p id="editor-no-stores" class="editor-help" hidden>Nenhuma aba cadastrada. Use Adicionar aba para criar uma vitrine.</p>
     <div id="editor-store-fields">
@@ -331,6 +360,56 @@ body:has(.product-image-search[open]){overflow:hidden}
 <footer><div class="footer-inner"><div class="brand"><div class="mark" data-copy="mark">S</div><div><div class="brand-name" data-copy="brand">Soder</div><div class="brand-sub" data-copy="location">Mercado · Menino Deus</div></div></div><p data-copy="footerNote">Preços válidos de 11 a 13/12/2026, conforme disponibilidade.<br>Consulte a loja para confirmar estoque e condições.</p></div></footer>
 </div>
 <p id="offer-notification-toast" class="notification-toast" role="status" hidden></p>
+<dialog id="product-screen" class="product-screen" aria-labelledby="product-screen-title">
+  <div class="product-screen-toolbar">
+    <button type="button" id="product-screen-close" class="product-screen-close" autofocus>← Voltar às ofertas</button>
+  </div>
+  <div id="product-screen-layout" class="product-screen-layout">
+    <img id="product-screen-photo" alt="" hidden>
+    <div>
+      <p id="product-screen-store" class="cat"></p>
+      <h2 id="product-screen-title"></h2>
+      <p id="product-screen-price" class="price"></p>
+      <p id="product-screen-description"></p>
+      <p id="product-screen-validity" class="note"></p>
+      <a id="product-screen-share" class="offer-share" target="_blank" rel="noopener noreferrer">Compartilhar no WhatsApp</a>
+    </div>
+  </div>
+</dialog>
+<dialog id="profile-dialog" class="editor profile-dialog" aria-labelledby="profile-title">
+  <h2 id="profile-title">Seu perfil</h2>
+  <p>Compartilhe o site do Mercado Soder pelo QR Code.</p>
+  <img id="site-qr" src="./images/site-qr.png" width="240" height="240" alt="QR Code do site do Mercado Soder" loading="lazy">
+  <button type="button" id="share-site-qr" class="primary">Compartilhar QR Code e link</button>
+  <div id="site-share-options" class="profile-share-options" hidden>
+    <a id="site-qr-download" href="./images/site-qr.png" download="mercado-soder-qr.png">Baixar QR Code</a>
+    <a id="site-url-whatsapp" target="_blank" rel="noopener noreferrer">Enviar link pelo WhatsApp</a>
+  </div>
+  <p id="site-share-status" class="editor-help" role="status"></p>
+  <div class="editor-actions">
+    <button type="button" id="profile-close">Fechar</button>
+    <button type="button" id="sign-out">Sair da conta</button>
+  </div>
+  <p id="profile-status" role="status"></p>
+</dialog>
+<dialog id="editor-ai" class="editor editor-ai" aria-labelledby="editor-ai-title">
+  <h2 id="editor-ai-title">Assistente de texto</h2>
+  <label>Texto para preparar
+    <select id="editor-ai-target"></select>
+  </label>
+  <label>Orientações opcionais
+    <textarea id="editor-ai-instructions" maxlength="300" placeholder="Ex.: texto curto e direto"></textarea>
+  </label>
+  <p id="editor-ai-status" class="editor-help" role="status"></p>
+  <label>Sugestão para revisar
+    <textarea id="editor-ai-draft" maxlength="500"></textarea>
+  </label>
+  <div class="editor-actions">
+    <button type="button" id="editor-ai-generate">Gerar sugestão</button>
+    <button type="button" class="primary" id="editor-ai-apply" disabled>Usar no rascunho</button>
+    <button type="button" id="editor-ai-close">Fechar</button>
+  </div>
+</dialog>
 <script>
 const initialProducts = [
  {"id":1,"name":"Paleta suína","category":"Carnes","desc":"Preço por quilo","price":9.99,"unit":"kg","tag":"Oferta do fim de semana","img":"./images/paleta-suina.webp"},
@@ -381,6 +460,10 @@ const offerLinkStatus = document.getElementById('offer-link-status');
 const incoming = new URLSearchParams(location.search);
 let sharedStore = incoming.get('loja');
 let sharedOffer = incoming.get('oferta');
+const productScreen = document.getElementById('product-screen');
+const productScreenClose = document.getElementById('product-screen-close');
+let displayedOffer;
+let offerTrigger;
 const footerNote = document.querySelector('[data-copy="footerNote"]');
 const validity = document.querySelector('.validity');
 footerNote.hidden = true;
@@ -439,6 +522,51 @@ function displayImage(product) {
   return safeImage(product.img);
 }
 
+function offerShareUrl(store, product) {
+  const link = new URL('./ofertas/' + store.storeId + '/' + product.offerId + '/', location.href);
+  const message = [product.name + ' — ' + money.format(product.price) + ' / ' + product.unit,
+    'Mercado Soder · ' + store.storeName, store.copy.productNote, link.href].filter(Boolean).join('\n');
+  return 'https://wa.me/?text=' + encodeURIComponent(message);
+}
+
+function showProduct(store, product, trigger) {
+  const layout = document.getElementById('product-screen-layout');
+  const photo = document.getElementById('product-screen-photo');
+  const image = displayImage(product);
+  displayedOffer = { storeId: store.storeId, offerId: product.offerId };
+  if (trigger) offerTrigger = trigger;
+  photo.hidden = !image;
+  layout.classList.toggle('no-image', !image);
+  photo.alt = product.name;
+  if (image) photo.src = image;
+  else photo.removeAttribute('src');
+  document.getElementById('product-screen-store').textContent = store.storeName + ' · ' + product.category;
+  document.getElementById('product-screen-title').textContent = product.name;
+  document.getElementById('product-screen-price').textContent = money.format(product.price) + ' / ' + product.unit;
+  const description = document.getElementById('product-screen-description');
+  description.textContent = product.desc;
+  description.hidden = !product.desc;
+  const validity = document.getElementById('product-screen-validity');
+  validity.textContent = store.copy.productNote;
+  validity.hidden = !store.copy.productNote;
+  document.getElementById('product-screen-share').href = offerShareUrl(store, product);
+  if (!productScreen.open) {
+    productScreen.scrollTop = 0;
+    productScreen.showModal();
+  }
+}
+
+document.getElementById('product-screen-photo').addEventListener('error', event => {
+  event.currentTarget.hidden = true;
+  document.getElementById('product-screen-layout').classList.add('no-image');
+});
+productScreenClose.addEventListener('click', () => productScreen.close());
+productScreen.addEventListener('close', () => {
+  const trigger = offerTrigger?.isConnected ? offerTrigger : document.getElementById(displayedOffer?.offerId)?.querySelector('.offer-open');
+  displayedOffer = offerTrigger = undefined;
+  (trigger ?? search).focus();
+});
+
 function renderProducts() {
   const query = searchText(search.value);
   const list = current.products.filter(product =>
@@ -451,7 +579,7 @@ function renderProducts() {
     list.sort((left, right) => Number(right.featured === true) - Number(left.featured === true));
   }
   count.textContent = list.length === 1 ? '1 oferta' : list.length + ' ofertas';
-  results.replaceChildren(...list.map(product => {
+  results.replaceChildren(...list.map((product, index) => {
     const card = element('article', 'product');
     card.id = product.offerId;
     card.tabIndex = -1;
@@ -463,7 +591,7 @@ function renderProducts() {
       const image = document.createElement('img');
       image.src = source;
       image.alt = product.name;
-      image.loading = 'lazy';
+      image.loading = index === 0 ? 'eager' : 'lazy';
       image.decoding = 'async';
       image.addEventListener('error', () => image.remove(), { once: true });
       photo.append(image);
@@ -473,16 +601,19 @@ function renderProducts() {
     const info = element('div', 'info');
     const price = element('div', 'price-line');
     price.append(element('span', 'price', money.format(product.price)), element('span', 'unit', '/ ' + product.unit));
-    info.append(element('div', 'cat', product.category), element('h3', '', product.name));
+    const open = element('button', 'offer-open', product.name);
+    open.type = 'button';
+    open.setAttribute('aria-haspopup', 'dialog');
+    const store = current;
+    open.addEventListener('click', () => showProduct(store, product, open));
+    const title = element('h3');
+    title.append(open);
+    info.append(element('div', 'cat', product.category), title);
     if (product.sponsored === true) info.append(element('span', 'tag sponsored', 'Patrocinado'));
     info.append(price, element('div', 'note', current.copy.productNote));
     if (product.desc) info.insertBefore(element('div', 'desc', product.desc), price);
     const share = element('a', 'offer-share', 'Compartilhar no WhatsApp');
-    const link = new URL(location.pathname, location.origin);
-    link.search = new URLSearchParams({ loja: current.storeId, oferta: product.offerId });
-    const message = [product.name + ' — ' + money.format(product.price) + ' / ' + product.unit,
-      'Mercado Soder · ' + current.storeName, current.copy.productNote, link.href].filter(Boolean).join('\n');
-    share.href = 'https://wa.me/?text=' + encodeURIComponent(message);
+    share.href = offerShareUrl(store, product);
     share.target = '_blank';
     share.rel = 'noopener noreferrer';
     share.setAttribute('aria-label', 'Compartilhar ' + product.name + ' no WhatsApp');
@@ -607,6 +738,7 @@ window.soderStorefront = {
     window.dispatchEvent(new Event('soder-public-stores'));
     storeTabs.replaceChildren();
     if (!visible.length) {
+      if (productScreen.open) productScreen.close();
       results.replaceChildren();
       showStoreStatus('Nenhuma loja está exibindo ofertas no momento.');
       return;
@@ -633,14 +765,19 @@ window.soderStorefront = {
     storesStatus.hidden = true;
     storeOffers.hidden = footerNote.hidden = false;
     showStore(active.store, active.index);
+    if (productScreen.open && displayedOffer) {
+      const store = visible.find(({ store }) => store.storeId === displayedOffer.storeId)?.store;
+      const product = store?.products.find(product => product.offerId === displayedOffer.offerId);
+      if (product) showProduct(store, product);
+      else productScreen.close();
+    }
     if (sharedStore) {
-      const offer = requested && sharedOffer ? document.getElementById(sharedOffer) : null;
-      if (!requested || (sharedOffer && (!offer || !results.contains(offer)))) {
+      const offer = requested?.store.products.find(product => product.offerId === sharedOffer);
+      if (!requested || (sharedOffer && !offer)) {
         offerLinkStatus.textContent = 'Esta oferta compartilhada não está disponível na vitrine.';
         offerLinkStatus.hidden = false;
       } else if (offer) {
-        offer.focus({ preventScroll: true });
-        offer.scrollIntoView({ block: 'center' });
+        showProduct(requested.store, offer);
       }
       sharedStore = sharedOffer = null;
     }
@@ -651,6 +788,8 @@ search.addEventListener('input', renderProducts);
 sort.addEventListener('change', renderProducts);
 </script>
 <script type="module" src="./offer-notifications.js?v=2"></script>
-<script type="module" src="./storefront-admin.js?v=17"></script>
+<script type="module" src="./storefront-admin.js?v=18"></script>
+<script type="module" src="./editor-ai.js?v=1"></script>
+<script type="module" src="./site-share.js?v=1"></script>
 </body>
 </html>

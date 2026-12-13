@@ -26,6 +26,9 @@ provider.setCustomParameters({ prompt: 'select_account' });
 const byId = id => document.getElementById(id);
 const signInButton = byId('google-sign-in');
 const signOutButton = byId('sign-out');
+const profileButton = byId('profile-toggle');
+const profileDialog = byId('profile-dialog');
+const profileStatus = byId('profile-status');
 const editButton = byId('edit-storefront');
 const accountStatus = byId('account-status');
 const editor = byId('storefront-editor');
@@ -659,13 +662,24 @@ signInButton.addEventListener('click', async () => {
   }
 });
 signOutButton.addEventListener('click', async () => {
+  if (signOutButton.disabled) return;
+  signOutButton.disabled = true;
+  profileStatus.textContent = '';
   try {
     await view.stopOfferNotificationsForSignOut?.();
     await signOut(auth);
   } catch {
-    accountStatus.textContent = 'Não foi possível sair. Tente novamente.';
+    profileStatus.textContent = 'Não foi possível sair. Tente novamente.';
+  } finally {
+    signOutButton.disabled = publishing;
   }
 });
+profileButton.addEventListener('click', () => {
+  if (!auth.currentUser || profileDialog.open) return;
+  profileStatus.textContent = '';
+  profileDialog.showModal();
+});
+byId('profile-close').addEventListener('click', () => profileDialog.close());
 
 function displayEditorAccess(canEdit) {
   authorized = canEdit;
@@ -759,7 +773,11 @@ onIdTokenChanged(auth, async user => {
   stopOwnPermission();
   stopOwnPermission = () => {};
   signInButton.hidden = Boolean(user);
-  signOutButton.hidden = !user;
+  profileButton.hidden = !user;
+  if (!user && profileDialog.open) {
+    profileDialog.close();
+    signInButton.focus();
+  }
   const email = user?.email?.toLowerCase();
   let verifiedGoogle = false;
   if (email && user.emailVerified) {
