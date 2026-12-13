@@ -48,6 +48,8 @@ const editStatus = byId('editor-status');
 const saveButton = byId('publish-storefront');
 const addButton = byId('add-offer');
 const closeButton = byId('close-editor');
+const importButton = byId('import-poster');
+let posterImport;
 const productFields = {
   name: ['Produto', 100],
   price: ['Preço em R$', 12],
@@ -382,6 +384,7 @@ async function openEditor() {
 
 function closeEditor() {
   ++editorAttempt;
+  posterImport?.close();
   editor.hidden = true;
   editButton.disabled = false;
   copyList.replaceChildren();
@@ -453,6 +456,36 @@ promotionStart.addEventListener('change', () => {
   if (!promotionEnd.value) promotionEnd.value = promotionStart.value;
 });
 addButton.addEventListener('click', () => addProduct({}, true));
+importButton.addEventListener('click', async () => {
+  if (!authorized || publishing || importButton.disabled) return;
+  const attempt = editorAttempt;
+  importButton.disabled = true;
+  try {
+    if (!posterImport) {
+      const { setupPosterImport } = await import('./poster-import.js?v=1');
+      posterImport = setupPosterImport(byId('poster-dialog'), (offers, period) => {
+        if (!authorized || publishing || editor.hidden) return 'Abra o editor novamente para importar.';
+        if (productList.children.length + offers.length > maximumProducts) {
+          return 'A vitrine aceita até 80 produtos. Desmarque alguns itens antes de confirmar.';
+        }
+        offers.forEach(offer => addProduct(offer));
+        if (period) {
+          promotionStart.value = period.start;
+          promotionEnd.value = period.end;
+        }
+        editStatus.textContent = offers.length + ' itens adicionados ao rascunho. Use Salvar e publicar para exibir as ofertas.';
+      });
+    }
+    if (authorized && !publishing && attempt === editorAttempt && !editor.hidden) {
+      importButton.disabled = false;
+      posterImport.open();
+    }
+  } catch {
+    if (attempt === editorAttempt) editStatus.textContent = 'Não foi possível abrir a importação. Tente novamente.';
+  } finally {
+    importButton.disabled = publishing;
+  }
+});
 closeButton.addEventListener('click', closeEditor);
 editButton.addEventListener('click', () => {
   if (authorized && editor.hidden) openEditor();
