@@ -125,10 +125,6 @@ body:has(.product-screen[open]){overflow:hidden}
 .product-screen h2{font:500 clamp(30px,5vw,52px)/1.1 Georgia,serif;margin:8px 0;overflow-wrap:anywhere}
 .product-screen p{margin:10px 0;overflow-wrap:anywhere}
 .product-screen .offer-share{padding:10px 0}
-.editor-ai{width:min(540px,calc(100% - 28px));max-height:calc(100% - 28px);padding:20px;border-radius:16px;overflow:auto;overscroll-behavior:contain}
-.editor-ai label{margin:12px 0}
-.editor-ai select{width:100%;font:inherit;border-radius:6px}
-.editor-ai::backdrop{background:#102719a0}
 .promotion-editor{width:min(790px,calc(100% - 28px));max-height:calc(100% - 28px);margin:auto;padding:20px;overflow:auto;overscroll-behavior:contain}
 .promotion-editor::backdrop{background:#102719a0}
 .promotion-header{display:flex;align-items:start;justify-content:space-between;gap:12px}
@@ -318,7 +314,6 @@ body:has(.product-image-search[open]){overflow:hidden}
     <div class="store-editor-toolbar">
       <div id="editor-stores" class="store-tabs" role="group" aria-label="Lojas para editar"></div>
       <button type="button" id="add-store">Adicionar aba</button>
-      <button type="button" id="open-editor-ai">Usar IA para escrever</button>
       <button type="button" id="open-promotion-assistant">Montar promoção</button>
     </div>
     <p id="editor-no-stores" class="editor-help" hidden>Nenhuma aba cadastrada. Use Adicionar aba para criar uma vitrine.</p>
@@ -473,24 +468,6 @@ body:has(.product-image-search[open]){overflow:hidden}
     <button type="button" id="sign-out">Sair da conta</button>
   </div>
   <p id="profile-status" role="status"></p>
-</dialog>
-<dialog id="editor-ai" class="editor editor-ai" aria-labelledby="editor-ai-title">
-  <h2 id="editor-ai-title">Assistente de texto</h2>
-  <label>Texto para preparar
-    <select id="editor-ai-target"></select>
-  </label>
-  <label>Orientações opcionais
-    <textarea id="editor-ai-instructions" maxlength="300" placeholder="Ex.: texto curto e direto"></textarea>
-  </label>
-  <p id="editor-ai-status" class="editor-help" role="status"></p>
-  <label>Sugestão para revisar
-    <textarea id="editor-ai-draft" maxlength="500"></textarea>
-  </label>
-  <div class="editor-actions">
-    <button type="button" id="editor-ai-generate">Gerar sugestão</button>
-    <button type="button" class="primary" id="editor-ai-apply" disabled>Usar no rascunho</button>
-    <button type="button" id="editor-ai-close">Fechar</button>
-  </div>
 </dialog>
 <script>
 const initialProducts = [
@@ -871,7 +848,6 @@ sort.addEventListener('change', renderProducts);
 </script>
 <script type="module" src="./offer-notifications.js?v=2"></script>
 <script type="module" src="./storefront-admin.js?v=20"></script>
-<script type="module" src="./editor-ai.js?v=1"></script>
 <script type="module" src="./site-share.js?v=1"></script>
 <script type="module" src="./site-analytics.js?v=1"></script>
 <script type="module" src="./promotion-assistant.js?v=1"></script>
