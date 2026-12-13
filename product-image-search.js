@@ -46,7 +46,7 @@ function matchesAlias(title, alias) {
   );
 }
 
-export function googleImageSearchUrl(term) {
+function googleImageSearchUrl(term) {
   return 'https://www.google.com/search?' + new URLSearchParams({ q: term.trim(), udm: '2', hl: 'pt-BR' });
 }
 
@@ -136,10 +136,22 @@ export async function findProductImages(term, signal) {
 }
 
 export function createImageSearch(productName, ownImages, useImage) {
-  const details = document.createElement('details');
-  details.className = 'product-image-search';
-  const summary = document.createElement('summary');
-  summary.textContent = 'Buscar fotos de produtos';
+  const picker = document.createElement('div');
+  const open = document.createElement('button');
+  open.type = 'button';
+  open.textContent = 'Buscar fotos';
+  open.setAttribute('aria-haspopup', 'dialog');
+  const panel = document.createElement('dialog');
+  panel.className = 'product-image-search';
+  panel.setAttribute('aria-label', 'Buscar fotos de produtos');
+  const header = document.createElement('div');
+  header.className = 'product-image-header';
+  const heading = document.createElement('h3');
+  heading.textContent = 'Buscar fotos';
+  const close = document.createElement('button');
+  close.type = 'button';
+  close.textContent = 'Fechar';
+  header.append(heading, close);
   const controls = document.createElement('div');
   controls.className = 'product-image-query';
   const label = document.createElement('label');
@@ -147,6 +159,7 @@ export function createImageSearch(productName, ownImages, useImage) {
   const query = document.createElement('input');
   query.type = 'search';
   query.maxLength = 100;
+  query.autofocus = true;
   label.append(query);
   const button = document.createElement('button');
   button.type = 'button';
@@ -155,17 +168,20 @@ export function createImageSearch(productName, ownImages, useImage) {
   google.className = 'image-link';
   google.target = '_blank';
   google.rel = 'noopener noreferrer';
-  google.textContent = 'Google Imagens';
-  controls.append(label, button, google);
+  google.textContent = 'Google Imagens (nova aba)';
+  controls.append(label, button);
   const status = document.createElement('p');
   status.className = 'product-image-status';
   status.setAttribute('role', 'status');
   const gallery = document.createElement('div');
   gallery.className = 'product-image-results';
-  details.append(summary, controls, status, gallery);
+  const footer = document.createElement('div');
+  footer.className = 'product-image-footer';
+  footer.append(google);
+  panel.append(header, controls, status, gallery, footer);
+  picker.append(open, panel);
 
   let pending;
-  let followsProductName = true;
   function resetSearch() {
     pending?.abort();
     pending = undefined;
@@ -176,24 +192,30 @@ export function createImageSearch(productName, ownImages, useImage) {
   function updateGoogleLink() {
     google.href = googleImageSearchUrl(query.value);
   }
+  open.addEventListener('click', () => {
+    query.value = productName().trim();
+    updateGoogleLink();
+    panel.showModal();
+    panel.scrollTop = 0;
+    search();
+  });
+  close.addEventListener('click', () => panel.close());
+  panel.addEventListener('keydown', event => {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      panel.close();
+    }
+  });
+  panel.addEventListener('close', () => {
+    if (!panel.open) resetSearch();
+  });
   query.addEventListener('input', () => {
-    followsProductName = false;
     resetSearch();
     updateGoogleLink();
   });
-  details.addEventListener('toggle', () => {
-    if (details.open && followsProductName && query.value !== productName().trim()) {
-      query.value = productName().trim();
-      resetSearch();
-    }
-    if (!details.open && pending) resetSearch();
-    updateGoogleLink();
-  });
-
   function choose(result) {
     if (!useImage(result)) return;
-    details.open = false;
-    summary.focus();
+    panel.close();
   }
 
   function displayResult(result) {
@@ -214,6 +236,7 @@ export function createImageSearch(productName, ownImages, useImage) {
     imageButton.append(picture, title, action);
     imageButton.addEventListener('click', () => choose(result));
     picture.addEventListener('error', () => {
+      if (!card.isConnected) return;
       card.remove();
       if (!pending && !gallery.childElementCount) status.textContent = emptyMessage;
     });
@@ -242,13 +265,13 @@ export function createImageSearch(productName, ownImages, useImage) {
     const timeout = setTimeout(() => request.abort(), 12000);
     try {
       const results = await findProductImages(term, request.signal);
-      if (pending !== request || !details.isConnected) return;
+      if (pending !== request || !panel.open || !panel.isConnected) return;
       gallery.append(...results.map(displayResult));
       status.textContent = gallery.childElementCount
         ? 'Escolha uma foto para o produto.'
         : emptyMessage;
     } catch {
-      if (pending === request && details.isConnected) {
+      if (pending === request && panel.open && panel.isConnected) {
         status.textContent = gallery.childElementCount
           ? 'Escolha uma foto disponível ou use o Google Imagens.'
           : 'A busca interna está indisponível. Use o Google Imagens ou envie um arquivo.';
@@ -269,5 +292,5 @@ export function createImageSearch(productName, ownImages, useImage) {
       search();
     }
   });
-  return details;
+  return picker;
 }

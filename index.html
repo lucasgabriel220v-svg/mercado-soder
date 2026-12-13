@@ -75,9 +75,12 @@ footer{background:#173f32;color:#f7f4e9;padding:28px 24px}.footer-inner{max-widt
 .editor-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:14px}
 .editor [role="status"]{margin-bottom:0}
 .editor #editor-access-list{padding:0;list-style:none}.editor #editor-access-list li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid #ece9df;overflow-wrap:anywhere}.editor #access-form{margin-bottom:24px}.editor #editor-email{max-width:420px}
-.product-image-search{margin-top:14px;border:1px solid #dcd8c9;border-radius:8px;padding:10px}
-.product-image-search summary{font-size:13px;font-weight:750;cursor:pointer;color:#173f32}
-.product-image-query{display:flex;align-items:end;gap:8px;flex-wrap:wrap;margin-top:12px}
+.product-image-search{position:fixed;inset:0 0 0 auto;margin:0;width:min(460px,100%);height:100%;max-width:100%;max-height:100%;border:0;border-left:1px solid #dcd8c9;padding:20px;background:#fffdf8;color:#1d2923;overflow-y:auto;overscroll-behavior:contain}
+.product-image-search::backdrop{background:#15251e72}
+body:has(.product-image-search[open]){overflow:hidden}
+.product-image-header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.editor .product-image-header h3{margin:0}
+.product-image-query{display:flex;align-items:end;gap:8px;flex-wrap:wrap;margin-top:16px}
 .product-image-query label{flex:1 1 200px}
 .product-image-status{font-size:13px;color:#5b685f}
 .product-image-results{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:10px}
@@ -85,6 +88,7 @@ footer{background:#173f32;color:#f7f4e9;padding:28px 24px}.footer-inner{max-widt
 .product-image-result button{display:grid;width:100%;gap:6px;padding:6px}
 .product-image-result img{display:block;width:100%;height:105px;object-fit:contain;background:#f3f1eb;border-radius:4px}
 .product-image-title{font-size:12px;font-weight:500;overflow-wrap:anywhere}
+.product-image-footer{display:flex;margin-top:16px}
 .editor-preview{width:72px;height:56px;object-fit:cover;border-radius:6px}
 .editor button:disabled{opacity:.65;cursor:wait}
 </style>
@@ -307,6 +311,6 @@ search.addEventListener('input', renderProducts);
 sort.addEventListener('change', renderProducts);
 window.soderStorefront.display(current);
 </script>
-<script type="module" src="./storefront-admin.js?v=6"></script>
+<script type="module" src="./storefront-admin.js?v=7"></script>
 </body>
 </html>

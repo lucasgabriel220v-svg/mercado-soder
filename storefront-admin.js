@@ -6,7 +6,7 @@ import {
 import {
   collection, doc, getDocFromServer, getFirestore, onSnapshot, query, runTransaction, setDoc, where
 } from 'https://www.gstatic.com/firebasejs/13.5.0/firebase-firestore.js';
-import { createImageSearch, googleImageSearchUrl } from './product-image-search.js?v=3';
+import { createImageSearch } from './product-image-search.js?v=4';
 
 const app = initializeApp({
   apiKey: 'AIzaSyCbJmUTWTTEurzWSopTu0Z67pUHfWHvBQI',
@@ -285,19 +285,12 @@ function addProduct(product = {}, focus = false) {
   photos.className = 'offer-photos';
   const photoSummary = document.createElement('summary');
   photoSummary.textContent = 'Adicionar ou trocar foto';
-  const google = document.createElement('a');
-  google.className = 'image-link';
-  google.target = '_blank';
-  google.rel = 'noopener noreferrer';
-  google.textContent = 'Pesquisar no Google Imagens';
   function updateProductName() {
     const name = inputs.name.value.trim();
     legend.textContent = name || 'Novo produto';
-    google.href = googleImageSearchUrl(name);
   }
   inputs.name.addEventListener('input', updateProductName);
   updateProductName();
-  actions.append(preview, google, remove);
   const photoFields = document.createElement('div');
   photoFields.className = 'editor-grid';
   photoFields.append(source.label, fileLabel);
@@ -316,7 +309,8 @@ function addProduct(product = {}, focus = false) {
   const photoActions = document.createElement('div');
   photoActions.className = 'editor-actions';
   photoActions.append(removeImage);
-  photos.append(photoSummary, photoFields, photoActions, imageSearch);
+  actions.append(preview, imageSearch, remove);
+  photos.append(photoSummary, photoFields, photoActions);
   card.append(legend, grid, actions, photos, photoStatus);
   refreshPreview();
   card.readOffer = () => {
