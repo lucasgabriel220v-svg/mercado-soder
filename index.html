@@ -5,11 +5,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script>
-(() => {
+const connectThemeToggle = (() => {
   const root = document.documentElement;
   const systemTheme = window.matchMedia('(prefers-color-scheme: dark)');
   const key = 'soder-color-theme';
   let preference;
+  let toggle;
   try {
     const saved = localStorage.getItem(key);
     if (saved === 'light' || saved === 'dark') preference = saved;
@@ -18,13 +19,13 @@
   function applyTheme() {
     const theme = preference ?? (systemTheme.matches ? 'dark' : 'light');
     root.dataset.theme = theme;
-    document.getElementById('theme-toggle')?.setAttribute('aria-pressed', String(theme === 'dark'));
+    toggle?.setAttribute('aria-pressed', String(theme === 'dark'));
   }
 
   applyTheme();
   systemTheme.addEventListener('change', applyTheme);
-  document.addEventListener('DOMContentLoaded', () => {
-    const toggle = document.getElementById('theme-toggle');
+  return button => {
+    toggle = button;
     applyTheme();
     toggle.hidden = false;
     toggle.addEventListener('click', () => {
@@ -34,7 +35,7 @@
       } catch {}
       applyTheme();
     });
-  });
+  };
 })();
 </script>
 <title>Mercado Soder | Ofertas em Menino Deus</title>
@@ -82,9 +83,9 @@ footer{background:#173f32;color:#f7f4e9;padding:28px 24px}.footer-inner{max-widt
 @media(max-width:480px){.header{padding:14px}.header-note{display:none}main{padding:18px 13px 45px}.hero{padding:25px;border-radius:17px}h1{font-size:39px}.products{gap:10px}.photo{height:125px}.info{padding:11px}h3{font-size:17px}.price{font-size:23px}.section-title{align-items:flex-start;flex-direction:column}.footer-inner{align-items:flex-start;flex-direction:column}footer p{text-align:left}}
 
 [hidden]{display:none!important}
-.account{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.account button,.editor button,.editor .image-link{font:inherit;font-weight:700;padding:9px 12px;border:1px solid #34644d;border-radius:8px;background:#fffdf8;color:#173f32}
-.account .theme-toggle{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+.header-controls,.account{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.theme-toggle,.account button,.editor button,.editor .image-link{font:inherit;font-weight:700;padding:9px 12px;border:1px solid #34644d;border-radius:8px;background:#fffdf8;color:#173f32}
+.theme-toggle{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
 .theme-toggle .theme-light-icon{display:none}
 [data-theme="dark"] .theme-toggle .theme-light-icon{display:inline}
 [data-theme="dark"] .theme-toggle .theme-dark-icon{display:none}
@@ -165,7 +166,7 @@ body:has(.product-image-search[open]){overflow:hidden}
 }
 [data-theme="dark"] input::placeholder{color:var(--dark-muted)}
 [data-theme="dark"] :is(.editor details summary,.price){color:var(--dark-accent)}
-[data-theme="dark"] :is(.account button,.editor button,.editor .image-link){
+[data-theme="dark"] :is(.theme-toggle,.account button,.editor button,.editor .image-link){
   background:var(--dark-input);color:var(--dark-accent);border-color:var(--dark-border);
 }
 [data-theme="dark"] :is(.category.active,.category:hover,.account .primary,.editor .primary,.editor .store-tabs button[aria-pressed="true"]){
@@ -184,7 +185,11 @@ body:has(.product-image-search[open]){overflow:hidden}
 <body>
 <div class="app">
 <div class="topline" data-copy="topline">Mercado Soder · Menino Deus · Ofertas especiais</div>
-<header><div class="header"><div class="brand"><div class="mark" data-copy="mark">S</div><div><div class="brand-name" data-copy="brand">Soder</div><div class="brand-sub" data-copy="location">Mercado · Menino Deus</div></div></div><div class="header-note" data-copy="headerNote">Confira as ofertas e economize nas compras da semana.</div><div class="account"><button type="button" class="theme-toggle" id="theme-toggle" aria-pressed="false" hidden><span class="theme-dark-icon" aria-hidden="true">☾</span><span class="theme-light-icon" aria-hidden="true">☀</span> Modo escuro</button><button type="button" id="google-sign-in" hidden>Entrar com Google</button><button type="button" class="primary" id="edit-storefront" hidden>Editar site</button><button type="button" id="manage-access" hidden>Permissões</button><button type="button" id="sign-out" hidden>Sair</button><span class="account-status" id="account-status" role="status"></span></div></div></header>
+<header><div class="header"><div class="brand"><div class="mark" data-copy="mark">S</div><div><div class="brand-name" data-copy="brand">Soder</div><div class="brand-sub" data-copy="location">Mercado · Menino Deus</div></div></div><div class="header-note" data-copy="headerNote">Confira as ofertas e economize nas compras da semana.</div><div class="header-controls">
+<button type="button" class="theme-toggle" id="theme-toggle" aria-pressed="false" hidden><span class="theme-dark-icon" aria-hidden="true">☾</span><span class="theme-light-icon" aria-hidden="true">☀</span> Modo escuro</button>
+<div class="account"><button type="button" id="google-sign-in" hidden>Entrar com Google</button><button type="button" class="primary" id="edit-storefront" hidden>Editar site</button><button type="button" id="manage-access" hidden>Permissões</button><button type="button" id="sign-out" hidden>Sair</button><span class="account-status" id="account-status" role="status"></span></div>
+</div></div></header>
+<script>connectThemeToggle(document.getElementById("theme-toggle"));</script>
 <main>
 <section id="access-panel" class="editor" aria-labelledby="access-title" hidden>
   <h2 id="access-title">Permissões da vitrine</h2>
