@@ -19,7 +19,7 @@ PUBLIC_URL = 'https://lucasgabriel220v-svg.github.io/mercado-soder/'
 PUBLIC_FILES = (
     'index.html', '404.html', 'sitemap.xml', 'storefront-admin.js', 'product-image-search.js',
     'offer-notifications.js', 'offer-notification-worker.js', 'offer-push-config.js',
-    'site-share.js', 'store-hours.mjs', 'offer-comparison.mjs', 'site-analytics.js', 'site-analytics-config.js', 'functions/offer-changes.mjs',
+    'site-share.js', 'vendor/qrcode-generator.mjs', 'vendor/qrcode-generator-LICENSE.txt', 'store-hours.mjs', 'offer-comparison.mjs', 'site-analytics.js', 'site-analytics-config.js', 'functions/offer-changes.mjs',
 )
 SAFE_STORE = re.compile(r'loja-[a-z0-9-]{1,48}\Z')
 SAFE_OFFER = re.compile(r'oferta-[a-z0-9-]{1,48}\Z')
