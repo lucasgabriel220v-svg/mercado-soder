@@ -283,12 +283,59 @@ body:has(.product-screen[open]){overflow:hidden}
 .editor .store-visibility{display:flex;align-items:center;gap:8px}
 .editor .store-visibility input{width:16px;height:16px;margin:0;accent-color:#173f32}
 .editor .offer-editor-hidden{border-style:dashed}
-.promotion-list-products{display:grid;gap:8px;margin:12px 0;padding:0;list-style:none}
-.promotion-list-products li{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
-.promotion-list-products li span{overflow-wrap:anywhere}
-.promotion-list-members{display:grid;gap:6px;padding-top:10px}
-.promotion-list-members label{display:flex;gap:8px;align-items:center;overflow-wrap:anywhere}
-.promotion-list-members input{width:auto;flex:none}
+.promotion-lists{
+  --list-panel:#f8f7ef;--list-surface:#fffdf8;--list-border:#dddccd;
+  --list-muted:#4e6156;--list-accent:#215340;--list-ready:#e3efe5;--list-hidden:#ede9dd;
+  padding-bottom:16px;min-width:0
+}
+.editor .promotion-lists h3,.editor .promotion-lists h4{margin:0}
+.editor .promotion-lists h3{font:500 clamp(24px,4vw,32px)/1.08 Georgia,serif}
+.editor .promotion-lists h4{font-size:16px;overflow-wrap:anywhere}
+.promotion-list-heading{margin:2px 0 12px}
+.promotion-list-tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:10px}
+.promotion-list-tool,.promotion-list-card{
+  min-width:0;padding:clamp(10px,2vw,16px);border:1px solid var(--list-border);
+  border-radius:12px;background:var(--list-panel)
+}
+.promotion-list-tool{display:flex;align-items:end;gap:8px;flex-wrap:wrap}
+.promotion-list-tool label{flex:1 1 155px;min-width:0}
+.promotion-list-tool select{width:100%;min-width:0;min-height:44px;border-radius:7px;font:inherit}
+.editor .promotion-lists :is(button,input[type="text"],input[type="search"]){min-height:44px}
+.editor .promotion-list-tool .list-delete{color:#8a2f2c;border-color:var(--list-border)}
+.promotion-list-card{margin-top:12px;background:var(--list-surface)}
+.promotion-list-summary{margin:5px 0 0;color:var(--list-muted);font-size:13px}
+.promotion-list-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.promotion-list-products{margin:12px 0 0;padding:0;list-style:none}
+.promotion-list-products li{
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px 14px;
+  padding:11px 0;border-top:1px solid var(--list-border)
+}
+.promotion-list-info{min-width:0}
+.promotion-list-product-name{display:block;font-weight:720;overflow-wrap:anywhere}
+.promotion-list-price{display:inline-block;margin:4px 7px 0 0;color:var(--list-accent);font-size:13px;font-weight:700}
+.promotion-list-badge{display:inline-block;margin-top:5px;padding:3px 7px;border-radius:6px;color:var(--list-muted);font-size:11px;font-weight:700;background:var(--list-hidden)}
+.promotion-list-badge.is-ready{background:var(--list-ready);color:var(--list-accent)}
+.promotion-list-empty{grid-column:1/-1;color:var(--list-muted);font-size:14px}
+.promotion-list-picker{margin-top:12px;padding:10px 12px;border:1px solid var(--list-border);border-radius:9px;background:var(--list-panel)}
+.promotion-list-picker > label{margin:10px 0 7px}
+.promotion-list-members{display:grid;gap:2px;max-height:248px;overflow:auto;overscroll-behavior:contain}
+.promotion-list-members label{display:flex;align-items:center;gap:8px;min-height:40px;padding:5px;overflow-wrap:anywhere}
+.promotion-list-members input{width:17px;height:17px;flex:none;accent-color:var(--list-accent)}
+#promotion-list-status{margin:10px 0 0;color:var(--list-accent)}
+#promotion-list-status:empty{display:none}
+[data-theme="dark"] .promotion-lists{
+  --list-panel:var(--dark-input);--list-surface:var(--dark-surface);--list-border:var(--dark-border);
+  --list-muted:var(--dark-muted);--list-accent:var(--dark-accent);--list-ready:#284838;--list-hidden:#303b32
+}
+[data-theme="dark"] .editor .promotion-list-tool .list-delete{color:#f7b9b2}
+@media(max-width:520px){
+  #editor-sections{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.65fr)}
+  .promotion-list-tool{align-items:stretch;flex-direction:column}
+  .promotion-list-tool label{flex:auto}
+  .promotion-list-actions button{flex:1 1 165px}
+  .promotion-list-products li{grid-template-columns:minmax(0,1fr)}
+  .promotion-list-products li button{justify-self:start}
+}
 .editor-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:14px}
 .editor [role="status"]{margin-bottom:0}
 .editor #editor-access-list{padding:0;list-style:none}.editor #editor-access-list li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid #ece9df;overflow-wrap:anywhere}.editor #access-form{margin-bottom:24px}.editor #editor-email{max-width:420px}
@@ -457,24 +504,32 @@ body:has(.product-image-search[open]){overflow:hidden}
     <datalist id="offer-categories"></datalist>
     <div id="editor-products"></div>
     </div>
-    <section id="promotion-lists-panel" aria-labelledby="promotion-lists-title" hidden>
-      <h3 id="promotion-lists-title">Listas de promoções</h3>
-      <div class="editor-grid">
-        <label>Nome da nova lista <input id="new-promotion-list-name" maxlength="60" type="text"></label>
-        <label>Lista de promoções <select id="promotion-list-select"></select></label>
+    <section id="promotion-lists-panel" class="promotion-lists" aria-labelledby="promotion-lists-title" hidden>
+      <div class="promotion-list-heading">
+        <h3 id="promotion-lists-title">Listas de promoções</h3>
       </div>
-      <div class="editor-actions">
-        <button type="button" id="create-promotion-list">Criar lista</button>
-        <button type="button" id="delete-promotion-list" hidden>Excluir lista</button>
+      <div class="promotion-list-tools">
+        <div class="promotion-list-tool">
+          <label>Nome da nova lista <input id="new-promotion-list-name" maxlength="60" type="text" placeholder="Ex.: Ofertas do fim de semana"></label>
+          <button type="button" id="create-promotion-list" class="primary">Criar lista</button>
+        </div>
+        <div class="promotion-list-tool" id="promotion-list-existing" hidden>
+          <label>Lista de promoções <select id="promotion-list-select"></select></label>
+          <button type="button" id="delete-promotion-list" class="list-delete" hidden>Excluir lista</button>
+        </div>
       </div>
-      <div id="promotion-list-current" hidden>
-        <div class="editor-actions">
-          <button type="button" id="add-list-product">Novo produto para a lista</button>
+      <div id="promotion-list-current" class="promotion-list-card" hidden>
+        <h4 id="promotion-list-name"></h4>
+        <p id="promotion-list-summary" class="promotion-list-summary"></p>
+        <div class="promotion-list-actions">
           <button type="button" id="show-promotion-list" class="primary">Colocar lista inteira na vitrine</button>
+          <button type="button" id="add-list-product">Novo produto para a lista</button>
         </div>
         <ul id="promotion-list-products" class="promotion-list-products" aria-label="Produtos da lista"></ul>
-        <details class="editor-options">
+        <details class="promotion-list-picker">
           <summary>Escolher produtos da loja</summary>
+          <label>Buscar produtos da loja <input id="promotion-list-search" type="search" placeholder="Digite o nome do produto"></label>
+          <p id="promotion-list-no-results" class="editor-help" hidden>Nenhum produto encontrado.</p>
           <div id="promotion-list-members" class="promotion-list-members"></div>
         </details>
       </div>
@@ -1188,7 +1243,7 @@ document.addEventListener('visibilitychange', () => {
 });
 </script>
 <script type="module" src="./offer-notifications.js?v=4"></script>
-<script type="module" src="./storefront-admin.js?v=26"></script>
+<script type="module" src="./storefront-admin.js?v=27"></script>
 <script type="module" src="./site-share.js?v=4"></script>
 <script type="module" src="./site-analytics.js?v=1"></script>
 </body>

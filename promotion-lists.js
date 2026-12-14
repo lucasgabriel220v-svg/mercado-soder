@@ -1,4 +1,9 @@
 const listLimit = 40;
+const priceFormat = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+
+function productQuery(text) {
+  return text.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('pt-BR').trim();
+}
 
 function listsFrom(content) {
   if (!Array.isArray(content.promotionLists)) return [];
@@ -30,6 +35,11 @@ export function createPromotionListsEditor({ getDraft, getProducts, addProduct, 
   const add = byId('add-list-product');
   const showAll = byId('show-promotion-list');
   const products = byId('promotion-list-products');
+  const existing = byId('promotion-list-existing');
+  const title = byId('promotion-list-name');
+  const summary = byId('promotion-list-summary');
+  const search = byId('promotion-list-search');
+  const noResults = byId('promotion-list-no-results');
   const members = byId('promotion-list-members');
   const current = byId('promotion-list-current');
   const status = byId('promotion-list-status');
@@ -49,52 +59,56 @@ export function createPromotionListsEditor({ getDraft, getProducts, addProduct, 
   function show(cards) {
     if (!canChange() || !cards.length) return;
     cards.forEach(card => card.setOfferHidden(false));
-    render();
+    renderOffers();
     message((cards.length === 1 ? 'Produto incluído no rascunho.' : cards.length + ' produtos incluídos no rascunho.')
       + ' Clique em Salvar e publicar para atualizar a vitrine.');
   }
 
-  function render() {
-    const draft = getDraft();
-    const available = draft ? lists(draft) : [];
-    const preferred = draft?.selectedListId;
-    const active = available.find(list => list.id === preferred) ?? available[0];
-    if (draft) draft.selectedListId = active?.id;
-    select.replaceChildren(...available.map(list => new Option(list.name, list.id)));
-    if (active) select.value = active.id;
-    select.disabled = !available.length || !canChange();
-    current.hidden = remove.hidden = !active;
-    products.replaceChildren();
-    members.replaceChildren();
-    if (!active) return;
+  function filterProducts() {
+    const query = productQuery(search.value);
+    let matches = 0;
+    for (const label of members.children) {
+      label.hidden = !label.dataset.query.includes(query);
+      if (!label.hidden) matches++;
+    }
+    noResults.hidden = matches > 0;
+  }
 
-    const cards = getProducts();
+  function renderOffers() {
+    const draft = getDraft();
+    const active = draft && selected(draft);
+    if (!active) return;
     const included = new Set(active.offers);
+    const publishedOffers = new Map(draft.content.products.map(offer => [offer.offerId, offer]));
+    const cards = getProducts().filter(card => included.has(card.offerId));
+    const rows = [];
+    let alreadyVisible = 0;
+    let waiting = 0;
     let hiddenCount = 0;
-    let memberCount = 0;
     for (const card of cards) {
       const labelText = card.querySelector('legend').textContent;
-      const member = included.has(card.offerId);
-      const label = el('label');
-      const check = el('input');
-      check.type = 'checkbox';
-      check.checked = member;
-      check.addEventListener('change', () => {
-        if (!canChange()) return;
-        if (check.checked) active.offers.push(card.offerId);
-        else active.offers = active.offers.filter(id => id !== card.offerId);
-        render();
-        [...members.querySelectorAll('input')].find(input => input.value === card.offerId)?.focus();
-      });
-      check.value = card.offerId;
-      label.append(check, labelText);
-      members.append(label);
-      if (!member) continue;
-
-      memberCount++;
-      const item = el('li');
       const hidden = card.isOfferHidden();
-      item.append(el('span', labelText));
+      const published = publishedOffers.get(card.offerId);
+      const visible = Boolean(published && published.hidden !== true && draft.content.visible);
+      const info = el('div');
+      info.className = 'promotion-list-info';
+      const productName = el('strong', labelText);
+      productName.className = 'promotion-list-product-name';
+      info.append(productName);
+      const value = card.querySelector('[name="price"]').valueAsNumber;
+      const unit = card.querySelector('[name="unit"]').value.trim();
+      if (Number.isFinite(value)) {
+        const price = el('span', priceFormat.format(value) + (unit ? ' / ' + unit : ''));
+        price.className = 'promotion-list-price';
+        info.append(price);
+      }
+      const statusText = hidden ? 'Oculto no rascunho' : visible ? 'Na vitrine' : 'Pronto para publicar';
+      const badge = el('span', statusText);
+      badge.className = 'promotion-list-badge';
+      badge.classList.toggle('is-ready', !hidden);
+      info.append(badge);
+      const item = el('li');
+      item.append(info);
       if (hidden) {
         hiddenCount++;
         const button = el('button', 'Colocar na vitrine');
@@ -102,16 +116,65 @@ export function createPromotionListsEditor({ getDraft, getProducts, addProduct, 
         button.setAttribute('aria-label', 'Colocar ' + labelText + ' na vitrine');
         button.addEventListener('click', () => {
           show([card]);
-          showAll.disabled ? add.focus() : showAll.focus();
+          (showAll.disabled ? add : showAll).focus();
         });
         item.append(button);
+      } else if (visible) {
+        alreadyVisible++;
       } else {
-        item.append(el('span', 'Na vitrine ao publicar'));
+        waiting++;
       }
-      products.append(item);
+      rows.push(item);
     }
-    if (!memberCount) products.append(el('li', 'Adicione um produto novo ou escolha produtos da loja.'));
+    if (!cards.length) {
+      const empty = el('li');
+      const hint = el('span', 'Escolha produtos da loja ou cadastre um produto novo.');
+      hint.className = 'promotion-list-empty';
+      empty.append(hint);
+      rows.push(empty);
+    }
+    products.replaceChildren(...rows);
+    title.textContent = active.name;
+    const detail = [cards.length === 1 ? '1 produto' : cards.length + ' produtos'];
+    if (alreadyVisible) detail.push(alreadyVisible + ' na vitrine');
+    if (waiting) detail.push(waiting + ' para publicar');
+    if (hiddenCount) detail.push(hiddenCount === 1 ? '1 oculto' : hiddenCount + ' ocultos');
+    summary.textContent = detail.join(' · ');
     showAll.disabled = !hiddenCount || !canChange();
+  }
+
+  function render() {
+    const draft = getDraft();
+    const available = draft ? lists(draft) : [];
+    const active = available.find(list => list.id === draft.selectedListId) ?? available[0];
+    if (draft) draft.selectedListId = active?.id;
+    select.replaceChildren(...available.map(list => new Option(list.name, list.id)));
+    if (active) select.value = active.id;
+    select.disabled = !available.length || !canChange();
+    existing.hidden = current.hidden = remove.hidden = !active;
+    members.replaceChildren();
+    products.replaceChildren();
+    if (!active) return;
+
+    const included = new Set(active.offers);
+    for (const card of getProducts()) {
+      const labelText = card.querySelector('legend').textContent;
+      const label = el('label');
+      label.dataset.query = productQuery(labelText);
+      const check = el('input');
+      check.type = 'checkbox';
+      check.checked = included.has(card.offerId);
+      check.addEventListener('change', () => {
+        if (!canChange()) return;
+        if (check.checked) active.offers.push(card.offerId);
+        else active.offers = active.offers.filter(id => id !== card.offerId);
+        renderOffers();
+      });
+      label.append(check, labelText);
+      members.append(label);
+    }
+    filterProducts();
+    renderOffers();
   }
 
   function createList() {
@@ -143,6 +206,7 @@ export function createPromotionListsEditor({ getDraft, getProducts, addProduct, 
   }
 
   create.addEventListener('click', createList);
+  search.addEventListener('input', filterProducts);
   name.addEventListener('keydown', event => {
     if (event.key !== 'Enter') return;
     event.preventDefault();
@@ -152,6 +216,7 @@ export function createPromotionListsEditor({ getDraft, getProducts, addProduct, 
     const draft = getDraft();
     if (!draft) return;
     draft.selectedListId = select.value;
+    search.value = '';
     message('');
     render();
   });
@@ -185,6 +250,7 @@ export function createPromotionListsEditor({ getDraft, getProducts, addProduct, 
     render,
     reset() {
       name.value = '';
+      search.value = '';
       message('');
       members.closest('details').open = false;
     },

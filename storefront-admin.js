@@ -6,7 +6,7 @@ import {
 import {
   collection, doc, getDocFromServer, getFirestore, onSnapshot, query, runTransaction, setDoc, where
 } from 'https://www.gstatic.com/firebasejs/13.5.0/firebase-firestore.js';
-import { createPromotionListsEditor } from './promotion-lists.js';
+import { createPromotionListsEditor } from './promotion-lists.js?v=2';
 import { createImageSearch } from './product-image-search.js?v=4';
 import { createHoursEditor } from './store-hours.mjs?v=1';
 
