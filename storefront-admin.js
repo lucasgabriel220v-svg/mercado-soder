@@ -6,6 +6,7 @@ import {
 import {
   collection, doc, getDocFromServer, getFirestore, onSnapshot, query, runTransaction, setDoc, where
 } from 'https://www.gstatic.com/firebasejs/13.5.0/firebase-firestore.js';
+import { createPromotionListsEditor } from './promotion-lists.js';
 import { createImageSearch } from './product-image-search.js?v=4';
 import { createHoursEditor } from './store-hours.mjs?v=1';
 
@@ -54,6 +55,10 @@ const form = byId('editor-form');
 const storeTabs = byId('editor-stores');
 const addStore = byId('add-store');
 const storeFields = byId('editor-store-fields');
+const editorSections = byId('editor-sections');
+const storeSection = byId('editor-section-store');
+const listsSection = byId('editor-section-lists');
+const listsPanel = byId('promotion-lists-panel');
 const noStores = byId('editor-no-stores');
 const storeName = byId('store-name');
 const storeVisible = byId('store-visible');
@@ -103,6 +108,20 @@ let loginAttempt = 0;
 let editorAttempt = 0;
 let publishing = false;
 let comparisonBusy = false;
+let listsOpen = false;
+const promotionLists = createPromotionListsEditor({
+  getDraft: () => drafts[activeStore],
+  getProducts: () => [...productList.children],
+  canChange: () => authorized && !publishing && !editor.hidden,
+  addProduct() {
+    const card = addProduct({ hidden: true });
+    if (card) {
+      showEditorSection(false);
+      card.querySelector('[name="name"]').focus();
+    }
+    return card;
+  }
+});
 const persistence = setPersistence(auth, browserLocalPersistence)
   .catch(() => setPersistence(auth, browserSessionPersistence))
   .then(() => true, () => false);
@@ -368,10 +387,13 @@ function addProduct(product = {}, focus = false) {
     visibility.textContent = hidden ? 'Mostrar na vitrine' : 'Ocultar da vitrine';
     card.classList.toggle('offer-editor-hidden', hidden);
   }
-  visibility.addEventListener('click', () => {
-    hidden = !hidden;
+  card.offerId = offerId;
+  card.isOfferHidden = () => hidden;
+  card.setOfferHidden = value => {
+    hidden = value;
     updateVisibility();
-  });
+  };
+  visibility.addEventListener('click', () => card.setOfferHidden(!hidden));
   updateVisibility();
   const actions = document.createElement('div');
   actions.className = 'editor-actions';
@@ -427,6 +449,7 @@ function addProduct(product = {}, focus = false) {
   };
   productList.append(card);
   if (focus) inputs.name.focus();
+  return card;
 }
 
 function storePeriod(store) {
@@ -498,8 +521,21 @@ function storeDraft() {
   };
 }
 
+function showEditorSection(showLists) {
+  listsOpen = showLists;
+  const hasStore = activeStore >= 0;
+  editorSections.hidden = !hasStore;
+  storeFields.hidden = addButton.hidden = !hasStore || listsOpen;
+  listsPanel.hidden = !hasStore || !listsOpen;
+  storeSection.setAttribute('aria-pressed', String(!listsOpen));
+  listsSection.setAttribute('aria-pressed', String(listsOpen));
+  if (hasStore && listsOpen) promotionLists.render();
+}
+
+storeSection.addEventListener('click', () => showEditorSection(false));
+listsSection.addEventListener('click', () => showEditorSection(true));
+
 function selectStore(index) {
-  storeFields.hidden = addButton.hidden = index < 0;
   noStores.hidden = index >= 0;
   storeName.required = index >= 0;
   if (index < 0) {
@@ -509,11 +545,13 @@ function selectStore(index) {
     syncPromotionDates();
     copyList.replaceChildren();
     productList.replaceChildren();
+    showEditorSection(false);
     return;
   }
   if (activeStore === index) return;
   storeDraft();
   activeStore = index;
+  promotionLists.reset();
   const { content, fields } = drafts[index];
   const period = storePeriod(content);
   storeName.value = fields?.name ?? content.storeName;
@@ -550,6 +588,7 @@ function selectStore(index) {
     tab.firstElementChild.setAttribute('aria-pressed', String(position === index));
   }
   updateStoreTab();
+  showEditorSection(listsOpen);
 }
 
 function readStoreDraft() {
@@ -567,6 +606,7 @@ function readStoreDraft() {
     throw error;
   }
   const products = [...productList.children].map(card => card.readOffer());
+  const lists = promotionLists.read(drafts[activeStore], products);
   return validateStore({
     storeId: drafts[activeStore].content.storeId,
     storeName: storeName.value.trim(),
@@ -575,6 +615,7 @@ function readStoreDraft() {
     hours: storeHours.value.trim(),
     copy,
     products,
+    ...(lists.length && { promotionLists: lists }),
     ...(period && { period }),
     ...(schedule && { schedule })
   });
@@ -589,6 +630,7 @@ async function openEditor() {
     if (!authorized || attempt !== editorAttempt) return;
     draftRevision = revision;
     view.display(content);
+    listsOpen = false;
     activeStore = -1;
     drafts = view.listStores(content).map(store => ({ content: store }));
     storeTabs.replaceChildren(...drafts.map(buildStoreTab));
@@ -615,12 +657,15 @@ function closeEditor() {
   storeTabs.replaceChildren();
   copyList.replaceChildren();
   productList.replaceChildren();
+  promotionLists.reset();
+  showEditorSection(false);
   editStatus.textContent = '';
 }
 
 function setPublishing(value) {
   publishing = value;
-  for (const field of form.querySelectorAll('button, input, textarea')) field.disabled = value;
+  for (const field of form.querySelectorAll('button, input, textarea, select')) field.disabled = value;
+  if (!value && listsOpen) promotionLists.render();
   syncPromotionDates();
   saveButton.textContent = value ? 'Salvando…' : 'Salvar e publicar';
   signOutButton.disabled = value;
@@ -629,6 +674,7 @@ function setPublishing(value) {
 }
 
 form.addEventListener('invalid', event => {
+  if (listsOpen && storeFields.contains(event.target)) showEditorSection(false);
   const section = event.target.closest('details');
   if (section) section.open = true;
 }, true);
@@ -667,7 +713,10 @@ form.addEventListener('submit', async event => {
     draftRevision = revision + 1;
     view.display(content);
     if (attempt === editorAttempt) {
-      for (const [index, store] of stores.entries()) drafts[index].content = store;
+      for (const [index, store] of stores.entries()) {
+        drafts[index].content = store;
+        drafts[index].lists = store.promotionLists ?? [];
+      }
       syncPromotionDates();
       editStatus.textContent = 'Alterações salvas e publicadas.';
     }
@@ -700,6 +749,7 @@ addStore.addEventListener('click', () => {
   drafts.push(draft);
   storeTabs.append(buildStoreTab(draft, index));
   selectStore(index);
+  showEditorSection(false);
   storeName.focus();
   storeName.select();
 });

@@ -283,6 +283,12 @@ body:has(.product-screen[open]){overflow:hidden}
 .editor .store-visibility{display:flex;align-items:center;gap:8px}
 .editor .store-visibility input{width:16px;height:16px;margin:0;accent-color:#173f32}
 .editor .offer-editor-hidden{border-style:dashed}
+.promotion-list-products{display:grid;gap:8px;margin:12px 0;padding:0;list-style:none}
+.promotion-list-products li{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.promotion-list-products li span{overflow-wrap:anywhere}
+.promotion-list-members{display:grid;gap:6px;padding-top:10px}
+.promotion-list-members label{display:flex;gap:8px;align-items:center;overflow-wrap:anywhere}
+.promotion-list-members input{width:auto;flex:none}
 .editor-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:14px}
 .editor [role="status"]{margin-bottom:0}
 .editor #editor-access-list{padding:0;list-style:none}.editor #editor-access-list li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid #ece9df;overflow-wrap:anywhere}.editor #access-form{margin-bottom:24px}.editor #editor-email{max-width:420px}
@@ -403,6 +409,10 @@ body:has(.product-image-search[open]){overflow:hidden}
       <button type="button" id="add-store">Adicionar aba</button>
     </div>
     <p id="editor-no-stores" class="editor-help" hidden>Nenhuma aba cadastrada. Use Adicionar aba para criar uma vitrine.</p>
+    <div id="editor-sections" class="store-tabs" role="group" aria-label="Seções do editor">
+      <button type="button" id="editor-section-store" aria-pressed="true">Vitrine</button>
+      <button type="button" id="editor-section-lists" aria-pressed="false">Listas de promoções</button>
+    </div>
     <div id="editor-store-fields">
     <fieldset>
       <legend>Aba da loja</legend>
@@ -447,6 +457,29 @@ body:has(.product-image-search[open]){overflow:hidden}
     <datalist id="offer-categories"></datalist>
     <div id="editor-products"></div>
     </div>
+    <section id="promotion-lists-panel" aria-labelledby="promotion-lists-title" hidden>
+      <h3 id="promotion-lists-title">Listas de promoções</h3>
+      <div class="editor-grid">
+        <label>Nome da nova lista <input id="new-promotion-list-name" maxlength="60" type="text"></label>
+        <label>Lista de promoções <select id="promotion-list-select"></select></label>
+      </div>
+      <div class="editor-actions">
+        <button type="button" id="create-promotion-list">Criar lista</button>
+        <button type="button" id="delete-promotion-list" hidden>Excluir lista</button>
+      </div>
+      <div id="promotion-list-current" hidden>
+        <div class="editor-actions">
+          <button type="button" id="add-list-product">Novo produto para a lista</button>
+          <button type="button" id="show-promotion-list" class="primary">Colocar lista inteira na vitrine</button>
+        </div>
+        <ul id="promotion-list-products" class="promotion-list-products" aria-label="Produtos da lista"></ul>
+        <details class="editor-options">
+          <summary>Escolher produtos da loja</summary>
+          <div id="promotion-list-members" class="promotion-list-members"></div>
+        </details>
+      </div>
+      <p id="promotion-list-status" class="editor-help" role="status"></p>
+    </section>
     <div class="editor-publish">
       <div class="editor-actions">
         <button type="button" id="add-offer">Adicionar produto</button>
@@ -1155,7 +1188,7 @@ document.addEventListener('visibilitychange', () => {
 });
 </script>
 <script type="module" src="./offer-notifications.js?v=4"></script>
-<script type="module" src="./storefront-admin.js?v=25"></script>
+<script type="module" src="./storefront-admin.js?v=26"></script>
 <script type="module" src="./site-share.js?v=4"></script>
 <script type="module" src="./site-analytics.js?v=1"></script>
 </body>

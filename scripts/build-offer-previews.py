@@ -17,7 +17,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 FIRESTORE_URL = 'https://firestore.googleapis.com/v1/projects/mercado-soder/databases/(default)/documents/site/storefront'
 PUBLIC_URL = 'https://lucasgabriel220v-svg.github.io/mercado-soder/'
 PUBLIC_FILES = (
-    'index.html', '404.html', 'sitemap.xml', 'storefront-admin.js', 'product-image-search.js',
+    'index.html', '404.html', 'sitemap.xml', 'storefront-admin.js', 'promotion-lists.js', 'product-image-search.js',
     'offer-notifications.js', 'offer-notification-worker.js', 'offer-push-config.js',
     'site-share.js', 'vendor/qrcode-generator.mjs', 'vendor/qrcode-generator-LICENSE.txt', 'store-hours.mjs', 'offer-comparison.mjs', 'site-analytics.js', 'site-analytics-config.js', 'functions/offer-changes.mjs',
 )
