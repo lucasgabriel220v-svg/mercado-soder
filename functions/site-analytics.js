@@ -43,8 +43,9 @@ async function requireEditor(request, database) {
   if (!uid || token?.firebase?.sign_in_provider !== 'google.com' || token.email_verified !== true) {
     throw new HttpsError('unauthenticated', 'Entre com Google para ver as métricas.');
   }
-  if (uid === ownerUid.value()) return;
   const email = token.email?.trim().toLowerCase();
+  const ownership = await database.doc('site/ownership').get();
+  if (ownership.exists ? email === ownership.data().email : uid === ownerUid.value()) return;
   if (!email || email.includes('/') || (await database.doc('editors/' + email).get()).data()?.active !== true) {
     throw new HttpsError('permission-denied', 'Apenas editores podem ver as métricas.');
   }

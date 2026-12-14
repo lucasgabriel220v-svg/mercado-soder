@@ -44,6 +44,12 @@ const accessList = byId('editor-access-list');
 const accessStatus = byId('access-status');
 const grantButton = byId('grant-access');
 const members = collection(database, 'editors');
+const ownership = doc(database, 'site', 'ownership');
+const ownerStatus = byId('owner-status');
+const transferDialog = byId('transfer-ownership');
+const transferForm = byId('transfer-ownership-form');
+const transferTarget = byId('transfer-target');
+const emailPattern = /^[^ @/]+@[^ @/]+[.][^ @/]+$/;
 const form = byId('editor-form');
 const storeTabs = byId('editor-stores');
 const addStore = byId('add-store');
@@ -81,7 +87,11 @@ const maximumProducts = 80;
 const contentLimit = 850000;
 
 let authorized = false;
-let isOwner = false;
+let ownerEmail = null;
+let activeGrant = false;
+let ownershipListener;
+let listedEditors = [];
+let transferEmail = '';
 let editorEmail = null;
 let permissionBusy = false;
 let stopOwnPermission = () => {};
@@ -788,105 +798,199 @@ function displayEditorAccess(canEdit) {
   authorized = canEdit;
   view.analyticsCanRead = canEdit;
   window.dispatchEvent(new Event('soder-editor-access'));
-  editButton.hidden = !canEdit;
-  comparePanel.hidden = !canEdit;
-  if (!canEdit) closeEditor();
+  editButton.hidden = manageButton.hidden = comparePanel.hidden = !canEdit;
+  if (!canEdit) {
+    closePermissionPanel();
+    closeEditor();
+  }
   accountStatus.textContent = auth.currentUser && !canEdit ? 'Acesso de visualização.' : '';
 }
 
+function isCurrentOwner() {
+  return Boolean(editorEmail && editorEmail === ownerEmail);
+}
+
 function closePermissionPanel() {
-  if (!permissionPanel) return;
   stopPermissionList();
   stopPermissionList = () => {};
   permissionPanel.hidden = true;
+  listedEditors = [];
   accessList.replaceChildren();
   accessStatus.textContent = '';
   permissionForm.reset();
+  if (transferDialog.open) transferDialog.close();
+}
+
+function syncEditorAccess() {
+  displayEditorAccess(activeGrant || isCurrentOwner());
+  if (!isCurrentOwner() && transferDialog.open) transferDialog.close();
+  if (!permissionPanel.hidden) renderPermissions();
+}
+
+function renderPermissions() {
+  ownerStatus.hidden = !ownerEmail;
+  ownerStatus.textContent = ownerEmail ? 'Proprietário: ' + ownerEmail : '';
+  const entries = listedEditors.filter(email => email !== ownerEmail).map(email => {
+    const item = document.createElement('li');
+    const label = document.createElement('span');
+    label.textContent = email;
+    const actions = document.createElement('div');
+    actions.className = 'editor-actions';
+    const revoke = document.createElement('button');
+    revoke.type = 'button';
+    revoke.textContent = 'Revogar acesso';
+    revoke.setAttribute('aria-label', 'Revogar acesso de ' + email);
+    revoke.addEventListener('click', () => changePermission(email, false));
+    actions.append(revoke);
+    if (isCurrentOwner()) {
+      const transfer = document.createElement('button');
+      transfer.type = 'button';
+      transfer.textContent = 'Transferir propriedade';
+      transfer.setAttribute('aria-label', 'Transferir propriedade para ' + email);
+      transfer.addEventListener('click', () => {
+        if (!isCurrentOwner() || permissionBusy) return;
+        transferEmail = email;
+        transferTarget.textContent = 'Novo proprietário: ' + email;
+        transferDialog.showModal();
+      });
+      actions.append(transfer);
+    }
+    item.append(label, actions);
+    return item;
+  });
+  if (!entries.length) {
+    const item = document.createElement('li');
+    item.textContent = 'Nenhum editor convidado.';
+    entries.push(item);
+  }
+  accessList.replaceChildren(...entries);
+}
+
+function setPermissionBusy(busy) {
+  permissionBusy = busy;
+  grantButton.disabled = busy;
 }
 
 async function changePermission(email, active) {
-  if (!isOwner || permissionBusy) return;
-  permissionBusy = true;
-  grantButton.disabled = true;
+  if (!authorized || permissionBusy || !ownerEmail || email === ownerEmail) return;
+  const actor = editorEmail;
+  setPermissionBusy(true);
   try {
     await setDoc(doc(members, email), { active });
-    if (!isOwner || permissionPanel.hidden) return;
+    if (!authorized || permissionPanel.hidden || editorEmail !== actor) return;
     if (active) permissionForm.reset();
     accessStatus.textContent = active
       ? 'Acesso concedido a ' + email + '.'
       : 'Acesso revogado para ' + email + '.';
   } catch {
-    if (isOwner && !permissionPanel.hidden) {
+    if (authorized && !permissionPanel.hidden && editorEmail === actor) {
       accessStatus.textContent = 'Não foi possível alterar a permissão. Tente novamente.';
     }
   } finally {
-    grantButton.disabled = false;
-    permissionBusy = false;
+    setPermissionBusy(false);
   }
 }
 
-if (permissionPanel) {
-  manageButton.addEventListener('click', () => {
-    if (!isOwner || !permissionPanel.hidden) return;
-    permissionPanel.hidden = false;
-    permissionPanel.scrollIntoView({ block: 'start' });
-    emailInput.focus({ preventScroll: true });
-    const activeMembers = query(members, where('active', '==', true));
-    stopPermissionList = onSnapshot(activeMembers, snapshot => {
-      if (!isOwner || permissionPanel.hidden) return;
-      const entries = snapshot.docs
-        .sort((left, right) => left.id.localeCompare(right.id))
-        .map(member => {
-          const item = document.createElement('li');
-          const label = document.createElement('span');
-          label.textContent = member.id;
-          const revoke = document.createElement('button');
-          revoke.type = 'button';
-          revoke.textContent = 'Revogar acesso';
-          revoke.setAttribute('aria-label', 'Revogar acesso de ' + member.id);
-          revoke.addEventListener('click', () => changePermission(member.id, false));
-          item.append(label, revoke);
-          return item;
-        });
-      if (!entries.length) {
-        const item = document.createElement('li');
-        item.textContent = 'Nenhum editor convidado.';
-        entries.push(item);
-      }
-      accessList.replaceChildren(...entries);
-    }, () => {
-      accessStatus.textContent = 'Não foi possível carregar os editores.';
-    });
+manageButton.addEventListener('click', () => {
+  if (!authorized || !permissionPanel.hidden) return;
+  permissionPanel.hidden = false;
+  permissionPanel.scrollIntoView({ block: 'start' });
+  emailInput.focus({ preventScroll: true });
+  renderPermissions();
+  const activeMembers = query(members, where('active', '==', true));
+  stopPermissionList = onSnapshot(activeMembers, snapshot => {
+    if (!authorized || permissionPanel.hidden) return;
+    listedEditors = snapshot.docs.map(member => member.id).sort((left, right) => left.localeCompare(right));
+    renderPermissions();
+  }, () => {
+    if (!permissionPanel.hidden) accessStatus.textContent = 'Não foi possível carregar os editores.';
   });
-  byId('close-access').addEventListener('click', closePermissionPanel);
-  permissionForm.addEventListener('submit', event => {
-    event.preventDefault();
-    const email = emailInput.value.trim().toLowerCase();
-    if (email === owner) {
-      accessStatus.textContent = 'A conta proprietária já pode editar a vitrine.';
-      return;
-    }
-    if (!permissionForm.reportValidity() || !/^[^ @/]+@[^ @/]+[.][^ @/]+$/.test(email)) {
-      accessStatus.textContent = 'Informe um e-mail válido da conta Google.';
-      return;
-    }
+});
+byId('close-access').addEventListener('click', closePermissionPanel);
+permissionForm.addEventListener('submit', event => {
+  event.preventDefault();
+  const email = emailInput.value.trim().toLowerCase();
+  if (email === ownerEmail) {
+    accessStatus.textContent = 'A conta proprietária já tem acesso.';
+  } else if (!permissionForm.reportValidity() || !emailPattern.test(email)) {
+    accessStatus.textContent = 'Informe um e-mail válido da conta Google.';
+  } else {
     changePermission(email, true);
-  });
+  }
+});
+
+byId('cancel-ownership-transfer').addEventListener('click', () => transferDialog.close());
+transferDialog.addEventListener('close', () => { transferEmail = ''; });
+transferForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  if (!isCurrentOwner() || permissionBusy || !transferEmail) return;
+  const previous = editorEmail;
+  const next = transferEmail;
+  setPermissionBusy(true);
+  transferDialog.close();
+  try {
+    await runTransaction(database, async tx => {
+      const [current, candidate] = await Promise.all([tx.get(ownership), tx.get(doc(members, next))]);
+      const actual = current.exists() ? current.data().email : owner;
+      if (actual !== previous || next === actual || candidate.data()?.active !== true) {
+        throw new Error('A propriedade ou o acesso dessa conta mudou. Confira a lista.');
+      }
+      tx.set(doc(members, previous), { active: true });
+      tx.set(ownership, { email: next });
+    });
+    if (editorEmail === previous && !permissionPanel.hidden) {
+      accessStatus.textContent = 'Propriedade transferida para ' + next + '.';
+    }
+  } catch (error) {
+    if (editorEmail === previous && !permissionPanel.hidden) {
+      accessStatus.textContent = error.code ? 'Não foi possível transferir a propriedade.' : error.message;
+    }
+  } finally {
+    setPermissionBusy(false);
+  }
+});
+
+function watchOwnership(email, attempt) {
+  const canRead = activeGrant || email === owner;
+  if (!canRead && ownershipListener) {
+    ownershipListener();
+    ownershipListener = undefined;
+    ownerEmail = null;
+  }
+  if (canRead && !ownershipListener) {
+    ownershipListener = onSnapshot(ownership, { includeMetadataChanges: true }, snapshot => {
+      if (attempt !== loginAttempt || snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites) return;
+      ownerEmail = snapshot.exists() ? snapshot.data().email : owner;
+      syncEditorAccess();
+    }, () => {
+      if (attempt !== loginAttempt) return;
+      ownerEmail = null;
+      syncEditorAccess();
+    });
+  }
+  syncEditorAccess();
 }
 
 onIdTokenChanged(auth, async user => {
   const attempt = ++loginAttempt;
   stopOwnPermission();
   stopOwnPermission = () => {};
+  ownershipListener?.();
+  ownershipListener = undefined;
+  const email = user?.email?.trim().toLowerCase();
+  if (!user || email !== editorEmail) {
+    editorEmail = ownerEmail = null;
+    activeGrant = false;
+    syncEditorAccess();
+  }
   signInButton.hidden = Boolean(user);
   profileButton.hidden = !user;
   if (!user && profileDialog.open) {
     profileDialog.close();
     signInButton.focus();
   }
-  const email = user?.email?.toLowerCase();
   let verifiedGoogle = false;
-  if (email && user.emailVerified) {
+  if (emailPattern.test(email ?? '') && user.emailVerified) {
     try {
       const token = await user.getIdTokenResult();
       verifiedGoogle = token.signInProvider === 'google.com';
@@ -898,25 +1002,23 @@ onIdTokenChanged(auth, async user => {
 
   view.offerAccount = verifiedGoogle ? user.uid : undefined;
   window.dispatchEvent(new Event('soder-offer-account'));
-  const previousEmail = editorEmail;
   editorEmail = verifiedGoogle ? email : null;
-  isOwner = verifiedGoogle && email === owner;
-  if (manageButton) manageButton.hidden = !isOwner;
-  if (!isOwner) closePermissionPanel();
-  if (isOwner) {
-    displayEditorAccess(true);
-  } else if (verifiedGoogle && /^[^ @/]+@[^ @/]+[.][^ @/]+$/.test(email)) {
-    if (previousEmail !== email) displayEditorAccess(false);
-    stopOwnPermission = onSnapshot(doc(members, email), { includeMetadataChanges: true }, snapshot => {
-      if (attempt === loginAttempt && !snapshot.metadata.fromCache) {
-        displayEditorAccess(snapshot.exists() && snapshot.data().active === true);
-      }
-    }, () => {
-      if (attempt === loginAttempt) displayEditorAccess(false);
-    });
-  } else {
-    displayEditorAccess(false);
+  if (!verifiedGoogle) {
+    ownerEmail = null;
+    activeGrant = false;
+    syncEditorAccess();
+    return;
   }
+  watchOwnership(email, attempt);
+  stopOwnPermission = onSnapshot(doc(members, email), { includeMetadataChanges: true }, snapshot => {
+    if (attempt !== loginAttempt || snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites) return;
+    activeGrant = snapshot.exists() && snapshot.data().active === true;
+    watchOwnership(email, attempt);
+  }, () => {
+    if (attempt !== loginAttempt) return;
+    activeGrant = false;
+    watchOwnership(email, attempt);
+  });
 });
 
 view.watchOffers = (update, onError) => onSnapshot(storefront, { includeMetadataChanges: true }, snapshot => {

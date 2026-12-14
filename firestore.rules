@@ -1,0 +1,75 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function verifiedGoogle() {
+      return request.auth != null
+        && request.auth.token.firebase.sign_in_provider == 'google.com'
+        && request.auth.token.email_verified == true
+        && request.auth.token.email is string;
+    }
+    function signedInEmail() {
+      return request.auth.token.email.lower();
+    }
+    function foundingOwner() {
+      return 'lucasgabriel220v@gmail.com';
+    }
+    function ownershipPath() {
+      return /databases/$(database)/documents/site/ownership;
+    }
+    function editorPath(email) {
+      return /databases/$(database)/documents/editors/$(email);
+    }
+    function ownerEmail() {
+      return exists(ownershipPath()) ? get(ownershipPath()).data.email : foundingOwner();
+    }
+    function isOwner() {
+      return verifiedGoogle() && signedInEmail() == ownerEmail();
+    }
+    function hasGrant(email) {
+      let grantPath = editorPath(email);
+      return exists(grantPath) && get(grantPath).data.active == true;
+    }
+    function canEdit() {
+      return isOwner() || (verifiedGoogle() && hasGrant(signedInEmail()));
+    }
+    function validEmail(email) {
+      return email is string && email == email.lower() && email.size() <= 254
+        && email.matches('^[^ @/]+@[^ @/]+[.][^ @/]+$');
+    }
+    function validStorefront() {
+      let data = request.resource.data;
+      return data.keys().hasOnly(['content', 'revision'])
+        && data.content is string
+        && data.content.size() > 0
+        && data.content.size() <= 850000
+        && data.revision is int;
+    }
+    match /site/storefront {
+      allow get: if true;
+      allow create: if canEdit() && validStorefront() && request.resource.data.revision == 1;
+      allow update: if canEdit() && validStorefront()
+        && request.resource.data.revision == resource.data.revision + 1;
+    }
+    match /site/ownership {
+      allow get: if verifiedGoogle() && (canEdit() || signedInEmail() == foundingOwner());
+      allow create, update: if isOwner()
+        && request.resource.data.keys().hasOnly(['email'])
+        && validEmail(request.resource.data.email)
+        && request.resource.data.email != signedInEmail()
+        && hasGrant(request.resource.data.email)
+        && getAfter(editorPath(request.resource.data.email)).data.active == true
+        && getAfter(editorPath(signedInEmail())).data.active == true;
+    }
+    match /editors/{email} {
+      allow get: if canEdit() || (verifiedGoogle() && signedInEmail() == email);
+      allow list: if canEdit();
+      allow create, update: if canEdit()
+        && validEmail(email)
+        && request.resource.data.keys().hasOnly(['active'])
+        && request.resource.data.active is bool
+        && (email != ownerEmail() || (isOwner()
+          && request.resource.data.active == true
+          && getAfter(ownershipPath()).data.email != email));
+    }
+  }
+}

@@ -197,6 +197,7 @@ body:has(.product-screen[open]){overflow:hidden}
 .metrics-display li{display:grid;grid-template-columns:minmax(72px,1fr) 2fr auto;gap:8px;align-items:center;padding:4px 0}
 .metrics-display progress{width:100%;accent-color:#39705a}
 .profile-share-options{display:grid;gap:8px;font-size:13px;margin:8px 0}
+.store-share-tools{display:flex;justify-content:flex-end;margin:0 0 10px}.store-share-tools .category{min-height:44px}
 .page-share{text-align:left;border-top:1px solid #39705a55;margin-top:14px;padding-top:12px}
 .page-share > summary{cursor:pointer;font-weight:700}
 .page-share label{margin-top:10px}
@@ -357,6 +358,7 @@ body:has(.product-image-search[open]){overflow:hidden}
       <button type="button" id="close-access">Fechar</button>
     </div>
   </form>
+  <p id="owner-status" class="editor-help" hidden></p>
   <h3>Editores autorizados</h3>
   <ul id="editor-access-list"></ul>
   <p id="access-status" role="status"></p>
@@ -427,6 +429,9 @@ body:has(.product-image-search[open]){overflow:hidden}
 <p id="stores-status" class="empty" role="status">Carregando ofertas…</p>
 <div id="store-offers" hidden>
 <p id="offer-link-status" class="empty" role="status" hidden></p>
+<div class="store-share-tools" id="store-share-tools" hidden>
+  <button type="button" class="category" id="share-current-store" aria-haspopup="dialog">Compartilhar esta loja</button>
+</div>
 <section class="hero"><div><div class="eyebrow" data-copy="eyebrow">Ofertas da semana</div><h1 data-copy="headline">Preço bom é<br>no Mercado Soder.</h1><p data-copy="heroText">Veja as promoções disponíveis, confira os preços e escolha seus produtos favoritos. As ofertas estão organizadas para facilitar sua consulta.</p></div><div class="validity"><span>Promoção válida</span><strong data-copy="validityDays">11 a 13</strong><span data-copy="validityMonth">De dezembro de 2026</span></div></section>
 <section id="store-visit" class="store-visit" aria-label="Endereço e horários da loja" hidden>
   <div>
@@ -484,6 +489,17 @@ body:has(.product-image-search[open]){overflow:hidden}
       </div>
     </div>
   </div>
+</dialog>
+<dialog id="transfer-ownership" class="editor profile-dialog" aria-labelledby="transfer-title">
+  <form id="transfer-ownership-form">
+    <h2 id="transfer-title">Transferir propriedade</h2>
+    <p id="transfer-target"></p>
+    <p>O novo proprietário será protegido contra revogação. Sua conta continuará como editora.</p>
+    <div class="editor-actions">
+      <button type="button" id="cancel-ownership-transfer" autofocus>Cancelar</button>
+      <button type="submit" class="primary">Confirmar transferência</button>
+    </div>
+  </form>
 </dialog>
 <dialog id="profile-dialog" class="editor profile-dialog" aria-labelledby="profile-title">
   <h2 id="profile-title">Seu perfil</h2>
@@ -1097,8 +1113,8 @@ document.addEventListener('visibilitychange', () => {
 });
 </script>
 <script type="module" src="./offer-notifications.js?v=4"></script>
-<script type="module" src="./storefront-admin.js?v=24"></script>
-<script type="module" src="./site-share.js?v=3"></script>
+<script type="module" src="./storefront-admin.js?v=25"></script>
+<script type="module" src="./site-share.js?v=4"></script>
 <script type="module" src="./site-analytics.js?v=1"></script>
 </body>
 </html>

@@ -41,6 +41,9 @@ share.addEventListener('click', async () => {
 
 const view = window.soderStorefront;
 const pageShare = document.getElementById('page-share');
+const storeShareTools = document.getElementById('store-share-tools');
+const shareCurrentStore = document.getElementById('share-current-store');
+const profileDialog = document.getElementById('profile-dialog');
 const pageStore = document.getElementById('page-share-store');
 const pageOffer = document.getElementById('page-share-offer');
 const pageQR = document.getElementById('page-share-qr');
@@ -80,6 +83,7 @@ function populateOffers() {
 
 function refreshPageShare() {
   pageShare.hidden = !view.analyticsCanRead;
+  storeShareTools.hidden = !view.analyticsCanRead || !view.shareableStores?.length;
   if (pageShare.hidden || !pageShare.open) {
     resetPageShare();
     return;
@@ -161,7 +165,7 @@ pageStore.addEventListener('change', () => {
 pageOffer.addEventListener('change', renderPageShare);
 window.addEventListener('soder-editor-access', refreshPageShare);
 window.addEventListener('soder-public-stores', () => {
-  if (pageShare.open && !pageShare.hidden) refreshPageShare();
+  refreshPageShare();
 });
 pageNative.addEventListener('click', async () => {
   if (!view.analyticsCanRead || !shareData) return;
@@ -171,4 +175,17 @@ pageNative.addEventListener('click', async () => {
   } catch (error) {
     if (error.name !== 'AbortError') pageStatus.textContent = 'Baixe o QR Code para anexá-lo à mensagem junto com o link.';
   }
+});
+
+shareCurrentStore.addEventListener('click', () => {
+  if (!view.analyticsCanRead || !view.shareableStores?.length) return;
+  const id = view.shareStoreId();
+  pageShare.open = true;
+  refreshPageShare();
+  if ([...pageStore.options].some(option => option.value === id)) pageStore.value = id;
+  pageOffer.value = '';
+  populateOffers();
+  renderPageShare();
+  if (!profileDialog.open) profileDialog.showModal();
+  pageShare.querySelector('summary').focus();
 });
