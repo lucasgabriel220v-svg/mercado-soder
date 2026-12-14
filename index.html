@@ -175,9 +175,41 @@ body:has(.product-screen[open]){overflow:hidden}
 .product-screen-layout{display:grid;max-width:1100px;margin:0 auto;padding:clamp(18px,5vw,48px);gap:clamp(18px,5vw,44px);align-items:center;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 .product-screen-layout.no-image{grid-template-columns:minmax(0,1fr);max-width:740px}
 .product-screen-layout img{width:100%;max-height:62vh;object-fit:contain;border-radius:16px}
+.product-screen-layout{padding-bottom:max(clamp(18px,5vw,48px),env(safe-area-inset-bottom))}
 .product-screen h2{font:500 clamp(30px,5vw,52px)/1.1 Georgia,serif;margin:8px 0;overflow-wrap:anywhere}
 .product-screen p{margin:10px 0;overflow-wrap:anywhere}
-.product-screen .offer-share{padding:10px 0}
+.product-share{
+  --share-surface:#fffdf8;--share-border:#dcd8c9;--share-ink:#173f32;
+  --share-primary:#176143;--share-primary-hover:#124d35;--share-secondary-hover:#eaf2eb;
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,158px),1fr));gap:8px;
+  align-items:stretch;margin-top:18px;padding:9px;border:1px solid var(--share-border);
+  border-radius:15px;background:var(--share-surface)
+}
+.product-share :is(.offer-share,.copy-link){
+  display:flex;align-items:center;justify-content:center;gap:8px;min-width:0;min-height:50px;
+  padding:9px 10px;border:1px solid transparent;border-radius:10px;text-align:center;
+  font-size:14px;font-weight:750;line-height:1.2;text-decoration:none;touch-action:manipulation
+}
+.product-share .offer-share{color:#fff;background:var(--share-primary);box-shadow:0 2px 5px #173f3229}
+.product-share .copy-link{color:var(--share-ink);background:transparent;border-color:var(--share-border)}
+.product-share .share-open-icon{font-size:18px;font-weight:600;flex:none}
+.product-share .share-copy-icon{position:relative;width:18px;height:18px;flex:none}
+.product-share .share-copy-icon::before,.product-share .share-copy-icon::after{
+  content:"";position:absolute;width:9px;height:10px;border:1.5px solid currentColor;border-radius:2px
+}
+.product-share .share-copy-icon::before{left:1px;top:1px;opacity:.65}
+.product-share .share-copy-icon::after{left:5px;top:5px;background:var(--share-surface)}
+.product-share :is(.share-copy-status,.share-copy-field){grid-column:1/-1}
+.product-share .share-copy-status:empty{position:absolute}
+.product-share .share-copy-status:not(:empty){padding:1px 3px 0;color:var(--share-ink);font-weight:700}
+[data-theme="dark"] .product-share{
+  --share-surface:var(--dark-surface);--share-border:var(--dark-border);--share-ink:#c5e6ce;
+  --share-primary:#227452;--share-primary-hover:#185a40;--share-secondary-hover:#294536
+}
+@media(hover:hover){
+  .product-share .offer-share:hover{background:var(--share-primary-hover)}
+  .product-share .copy-link:hover{background:var(--share-secondary-hover)}
+}
 .profile-dialog{width:min(380px,calc(100% - 28px));max-height:calc(100% - 28px);margin:auto;padding:20px;text-align:center;overflow:auto}
 .profile-dialog:has(#profile-metrics[open]){width:min(650px,calc(100% - 28px))}
 .profile-dialog::backdrop{background:#102719a0}
@@ -483,9 +515,13 @@ body:has(.product-image-search[open]){overflow:hidden}
         <summary>Comparar preços entre lojas</summary>
         <ul id="offer-comparison-results"></ul>
       </details>
-      <div class="share-actions">
-        <a id="product-screen-share" class="offer-share" target="_blank" rel="noopener noreferrer">Compartilhar no WhatsApp</a>
-        <button type="button" class="copy-link" id="copy-product-link">Copiar link</button>
+      <div class="share-actions product-share" role="group" aria-label="Compartilhar oferta">
+        <a id="product-screen-share" class="offer-share" target="_blank" rel="noopener noreferrer">
+          <span>Compartilhar no WhatsApp</span><span class="share-open-icon" aria-hidden="true">↗</span>
+        </a>
+        <button type="button" class="copy-link" id="copy-product-link">
+          <span class="share-copy-icon" aria-hidden="true"></span><span>Copiar link</span>
+        </button>
       </div>
     </div>
   </div>
@@ -713,15 +749,20 @@ function bindCopyLink(button) {
   const status = element('span', 'share-copy-status');
   status.setAttribute('role', 'status');
   actions.append(status);
+  let attempt = 0;
   button.addEventListener('click', async () => {
     const url = button.dataset.url;
     if (!url) return;
+    const sequence = ++attempt;
+    const stillCurrent = () => sequence === attempt && button.isConnected
+      && button.dataset.url === url && button.getClientRects().length > 0;
     actions.querySelector('.share-copy-field')?.remove();
     status.textContent = '';
     try {
       await navigator.clipboard.writeText(url);
-      status.textContent = 'Link copiado.';
+      if (stillCurrent()) status.textContent = 'Link copiado.';
     } catch {
+      if (!stillCurrent()) return;
       const field = element('input', 'share-copy-field');
       field.type = 'text';
       field.readOnly = true;
@@ -838,15 +879,16 @@ function renderProducts() {
     if (source) {
       card.classList.add('has-image');
       const image = document.createElement('img');
-      image.src = source;
       image.alt = product.name;
       image.loading = index === 0 ? 'eager' : 'lazy';
       image.decoding = 'async';
+      if (index === 0) image.fetchPriority = 'high';
       image.addEventListener('error', () => {
         card.classList.remove('has-image');
         if (badge) info.prepend(badge);
         photo.remove();
       }, { once: true });
+      image.src = source;
       photo.append(image);
     }
     if (badge) (source ? photo : info).append(badge);
