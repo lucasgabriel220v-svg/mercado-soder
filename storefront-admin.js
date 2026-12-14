@@ -6,9 +6,9 @@ import {
 import {
   collection, doc, getDocFromServer, getFirestore, onSnapshot, query, runTransaction, setDoc, where
 } from 'https://www.gstatic.com/firebasejs/13.5.0/firebase-firestore.js';
-import { createPromotionListsEditor } from './promotion-lists.js?v=2';
+import { createPromotionListsEditor } from './promotion-lists.js?v=3';
 import { createImageSearch } from './product-image-search.js?v=4';
-import { createHoursEditor } from './store-hours.mjs?v=1';
+import { createHoursEditor } from './store-hours.mjs?v=2';
 
 const app = initializeApp({
   apiKey: 'AIzaSyCbJmUTWTTEurzWSopTu0Z67pUHfWHvBQI',
@@ -112,6 +112,7 @@ let listsOpen = false;
 const promotionLists = createPromotionListsEditor({
   getDraft: () => drafts[activeStore],
   getProducts: () => [...productList.children],
+  isStoreVisible: () => storeVisible.checked,
   canChange: () => authorized && !publishing && !editor.hidden,
   addProduct() {
     const card = addProduct({ hidden: true });
@@ -389,6 +390,7 @@ function addProduct(product = {}, focus = false) {
   }
   card.offerId = offerId;
   card.isOfferHidden = () => hidden;
+  card.offerImage = () => view.safeImage(image);
   card.setOfferHidden = value => {
     hidden = value;
     updateVisibility();
@@ -629,7 +631,7 @@ async function openEditor() {
     const { content, revision } = readSnapshot(await getDocFromServer(storefront));
     if (!authorized || attempt !== editorAttempt) return;
     draftRevision = revision;
-    view.display(content);
+    view.display(content, revision);
     listsOpen = false;
     activeStore = -1;
     drafts = view.listStores(content).map(store => ({ content: store }));
@@ -711,7 +713,7 @@ form.addEventListener('submit', async event => {
       transaction.set(storefront, { content: payload, revision: revision + 1 });
     });
     draftRevision = revision + 1;
-    view.display(content);
+    view.display(content, draftRevision);
     if (attempt === editorAttempt) {
       for (const [index, store] of stores.entries()) {
         drafts[index].content = store;
@@ -833,7 +835,7 @@ compareToggle.addEventListener('change', async () => {
       return { before, revision: before + 1, published };
     });
     if (!editor.hidden && draftRevision === before) draftRevision = revision;
-    view.display(published);
+    view.display(published, revision);
     compareStatus.textContent = enabled ? 'Comparação ativada.' : 'Comparação desativada.';
   } catch {
     compareToggle.checked = view.comparisonEnabled !== false;
@@ -1082,7 +1084,10 @@ view.watchOffers = (update, onError) => onSnapshot(storefront, { includeMetadata
 window.dispatchEvent(new Event('soder-offer-updates-ready'));
 
 getDocFromServer(storefront).then(snapshot => {
-  if (draftRevision === 0) view.display(readSnapshot(snapshot).content);
+  if (draftRevision === 0) {
+    const { content, revision } = readSnapshot(snapshot);
+    view.display(content, revision);
+  }
 }).catch(error => {
   if (draftRevision === 0 && editor.hidden) view.unavailable();
   console.warn('Não foi possível carregar a vitrine publicada.', error.code || error.message);

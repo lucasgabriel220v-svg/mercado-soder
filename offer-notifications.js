@@ -124,7 +124,7 @@ function receive({ content, revision }) {
     render();
     return;
   }
-  view.display(content);
+  view.display(content, revision);
   const stores = offerSnapshot(content);
   const offers = previous ? newOffers(previous.stores, stores).filter(offer =>
     !state.storeId || offer.storeId === state.storeId

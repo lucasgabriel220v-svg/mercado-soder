@@ -29,11 +29,15 @@ function shift(date, days) {
   return value.toISOString().slice(0, 10);
 }
 
+function dayIntervals(row) {
+  return [row, row?.second].filter(validInterval);
+}
+
 function intervalFor(schedule, date) {
   const exception = schedule?.exceptions?.find(row => row.date === date);
-  if (exception) return { row: validInterval(exception) ? exception : null, special: true, known: true };
+  if (exception) return { intervals: dayIntervals(exception), special: true, known: true };
   const row = schedule?.weekly?.[dayAt(date).getUTCDay()];
-  return { row: validInterval(row) ? row : null, known: schedule?.weekly?.some(validInterval) === true };
+  return { intervals: dayIntervals(row), known: schedule?.weekly?.some(validInterval) === true };
 }
 
 export function businessHours(schedule, at = new Date()) {
@@ -41,20 +45,21 @@ export function businessHours(schedule, at = new Date()) {
   const date = parts.year + '-' + parts.month + '-' + parts.day;
   const time = parts.hour + ':' + parts.minute;
   const today = intervalFor(schedule, date);
-  const yesterday = intervalFor(schedule, shift(date, -1)).row;
-  const overnight = yesterday && yesterday.close < yesterday.open;
-  if (!today.special && overnight && time < yesterday.close) {
-    return { date, state: 'open', until: yesterday.close, special: false };
+  const yesterday = intervalFor(schedule, shift(date, -1));
+  const overnight = !today.special
+    && yesterday.intervals.find(row => row.close < row.open && time < row.close);
+  const row = today.intervals.find(row => time >= row.open && (row.close < row.open || time < row.close));
+  if (overnight && (!row || (row.close >= row.open && overnight.close > row.close))) {
+    return { date, state: 'open', until: overnight.close, special: yesterday.special === true };
   }
-  const row = today.row;
-  if (row && time >= row.open && (row.close < row.open || time < row.close)) {
+  if (row) {
     const endsTomorrow = row.close < row.open;
     const interrupted = endsTomorrow && intervalFor(schedule, shift(date, 1)).special;
     return { date, state: 'open', until: interrupted ? '00:00' : row.close, tomorrow: endsTomorrow, special: today.special };
   }
   return {
     date, state: today.known ? 'closed' : 'unknown',
-    opens: row && time < row.open ? row.open : '', special: today.special === true
+    opens: today.intervals.find(row => time < row.open)?.open ?? '', special: today.special === true
   };
 }
 
@@ -68,7 +73,7 @@ export function describeHours(status) {
 
 export function hoursLines(schedule, date) {
   const regular = schedule?.weekly?.some(validInterval)
-    ? weekdays.map((name, index) => name + ' · ' + intervalLabel(schedule.weekly[index]))
+    ? weekdays.map((name, index) => name + ' · ' + (dayIntervals(schedule.weekly[index]).map(intervalLabel).join(' e ') || 'Fechado'))
     : [];
   const special = (schedule?.exceptions ?? []).filter(row => row.date >= date && validDate(row.date))
     .map(row => dateLabel.format(dayAt(row.date)) + ' · ' + intervalLabel(row));
@@ -100,9 +105,15 @@ export function createHoursEditor(weekly, exceptions, add) {
     legend.textContent = name;
     const open = input('time');
     const close = input('time');
-    row.append(legend, labelFor('Abre', open), labelFor('Fecha', close));
+    const extra = document.createElement('details');
+    const summary = document.createElement('summary');
+    summary.textContent = 'Segundo período';
+    const secondOpen = input('time');
+    const secondClose = input('time');
+    extra.append(summary, labelFor('Reabre', secondOpen), labelFor('Fecha no segundo período', secondClose));
+    row.append(legend, labelFor('Abre', open), labelFor('Fecha', close), extra);
     weekly.append(row);
-    return { open, close };
+    return { open, close, extra, secondOpen, secondClose };
   });
 
   function specialRow(data = {}) {
@@ -136,24 +147,38 @@ export function createHoursEditor(weekly, exceptions, add) {
 
   return {
     load(schedule) {
-      rows.forEach(({ open, close }, index) => {
-        open.value = schedule?.weekly?.[index]?.open ?? '';
-        close.value = schedule?.weekly?.[index]?.close ?? '';
+      rows.forEach(({ open, close, extra, secondOpen, secondClose }, index) => {
+        const row = schedule?.weekly?.[index];
+        open.value = row?.open ?? '';
+        close.value = row?.close ?? '';
+        secondOpen.value = row?.second?.open ?? '';
+        secondClose.value = row?.second?.close ?? '';
+        extra.open = Boolean(secondOpen.value || secondClose.value);
       });
       exceptions.replaceChildren(...(schedule?.exceptions ?? []).slice(0, maxExceptions).map(specialRow));
       add.disabled = exceptions.children.length >= maxExceptions;
     },
     draft() {
       return {
-        weekly: rows.map(({ open, close }) => ({ open: open.value, close: close.value })),
+        weekly: rows.map(({ open, close, secondOpen, secondClose }) => ({
+          open: open.value, close: close.value,
+          ...((secondOpen.value || secondClose.value) && { second: { open: secondOpen.value, close: secondClose.value } })
+        })),
         exceptions: [...exceptions.children].map(row => row.read())
       };
     },
     read() {
       const draft = this.draft();
       for (const [index, row] of draft.weekly.entries()) {
+        const day = weekdays[index].toLowerCase();
         if ((row.open || row.close) && !validInterval(row)) {
-          throw new Error('Confira os horários de ' + weekdays[index].toLowerCase() + '.');
+          throw new Error('Confira os horários de ' + day + '.');
+        }
+        if (row.second && (!validInterval(row) || !validInterval(row.second)
+          || row.close <= row.open || row.second.open <= row.close)) {
+          rows[index].extra.open = true;
+          rows[index].secondOpen.focus();
+          throw new Error('Em ' + day + ', o segundo período precisa começar após o primeiro fechamento.');
         }
       }
       const dates = new Set();

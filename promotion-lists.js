@@ -26,7 +26,7 @@ function el(tag, text) {
   return node;
 }
 
-export function createPromotionListsEditor({ getDraft, getProducts, addProduct, canChange }) {
+export function createPromotionListsEditor({ getDraft, getProducts, addProduct, canChange, isStoreVisible }) {
   const byId = id => document.getElementById(id);
   const name = byId('new-promotion-list-name');
   const select = byId('promotion-list-select');
@@ -43,6 +43,40 @@ export function createPromotionListsEditor({ getDraft, getProducts, addProduct, 
   const members = byId('promotion-list-members');
   const current = byId('promotion-list-current');
   const status = byId('promotion-list-status');
+  const storeNotice = byId('promotion-list-store-notice');
+  const details = byId('promotion-list-details');
+  const detailName = byId('promotion-list-detail-name');
+  const detailPrice = byId('promotion-list-detail-price');
+  const detailPhoto = byId('promotion-list-detail-photo');
+  const detailDescription = byId('promotion-list-detail-description');
+  const detailNoPhoto = byId('promotion-list-detail-no-photo');
+
+  function priceLabel(card) {
+    const value = card.querySelector('[name="price"]').valueAsNumber;
+    const unit = card.querySelector('[name="unit"]').value.trim();
+    return Number.isFinite(value) ? priceFormat.format(value) + (unit ? ' / ' + unit : '') : '';
+  }
+
+  function openDetails(card, label) {
+    detailName.textContent = label;
+    detailPrice.textContent = priceLabel(card);
+    detailPrice.hidden = !detailPrice.textContent;
+    detailDescription.textContent = card.querySelector('[name="desc"]').value.trim();
+    detailDescription.hidden = !detailDescription.textContent;
+    const image = card.offerImage();
+    detailPhoto.alt = 'Foto de ' + label;
+    detailPhoto.hidden = !image;
+    detailNoPhoto.hidden = Boolean(image);
+    if (image) detailPhoto.src = image;
+    else detailPhoto.removeAttribute('src');
+    details.showModal();
+  }
+
+  byId('promotion-list-detail-close').addEventListener('click', () => details.close());
+  detailPhoto.addEventListener('error', () => {
+    detailPhoto.hidden = true;
+    detailNoPhoto.hidden = false;
+  });
 
   function lists(draft) {
     return draft.lists ??= listsFrom(draft.content);
@@ -56,12 +90,8 @@ export function createPromotionListsEditor({ getDraft, getProducts, addProduct, 
     status.textContent = text;
   }
 
-  function show(cards) {
-    if (!canChange() || !cards.length) return;
-    cards.forEach(card => card.setOfferHidden(false));
-    renderOffers();
-    message((cards.length === 1 ? 'Produto incluído no rascunho.' : cards.length + ' produtos incluídos no rascunho.')
-      + ' Clique em Salvar e publicar para atualizar a vitrine.');
+  function saveReminder(text) {
+    message(text + ' Clique em Salvar e publicar para atualizar a vitrine.');
   }
 
   function filterProducts() {
@@ -82,6 +112,8 @@ export function createPromotionListsEditor({ getDraft, getProducts, addProduct, 
     const publishedOffers = new Map(draft.content.products.map(offer => [offer.offerId, offer]));
     const cards = getProducts().filter(card => included.has(card.offerId));
     const rows = [];
+    const storeIsVisible = isStoreVisible();
+    storeNotice.hidden = storeIsVisible;
     let alreadyVisible = 0;
     let waiting = 0;
     let hiddenCount = 0;
@@ -95,35 +127,44 @@ export function createPromotionListsEditor({ getDraft, getProducts, addProduct, 
       const productName = el('strong', labelText);
       productName.className = 'promotion-list-product-name';
       info.append(productName);
-      const value = card.querySelector('[name="price"]').valueAsNumber;
-      const unit = card.querySelector('[name="unit"]').value.trim();
-      if (Number.isFinite(value)) {
-        const price = el('span', priceFormat.format(value) + (unit ? ' / ' + unit : ''));
+      const formattedPrice = priceLabel(card);
+      if (formattedPrice) {
+        const price = el('span', formattedPrice);
         price.className = 'promotion-list-price';
         info.append(price);
       }
-      const statusText = hidden ? 'Oculto no rascunho' : visible ? 'Na vitrine' : 'Pronto para publicar';
+      const statusText = hidden ? 'Oculto no rascunho'
+        : !storeIsVisible ? 'Aba oculta' : visible ? 'Na vitrine' : 'Pronto para publicar';
       const badge = el('span', statusText);
       badge.className = 'promotion-list-badge';
       badge.classList.toggle('is-ready', !hidden);
       info.append(badge);
       const item = el('li');
-      item.append(info);
-      if (hidden) {
-        hiddenCount++;
-        const button = el('button', 'Colocar na vitrine');
-        button.type = 'button';
-        button.setAttribute('aria-label', 'Colocar ' + labelText + ' na vitrine');
-        button.addEventListener('click', () => {
-          show([card]);
-          (showAll.disabled ? add : showAll).focus();
-        });
-        item.append(button);
-      } else if (visible) {
-        alreadyVisible++;
-      } else {
-        waiting++;
-      }
+      const inspect = el('button', 'Detalhes');
+      inspect.type = 'button';
+      inspect.setAttribute('aria-label', 'Detalhes de ' + labelText);
+      inspect.setAttribute('aria-haspopup', 'dialog');
+      inspect.addEventListener('click', () => openDetails(card, labelText));
+
+      const toggle = el('input');
+      toggle.type = 'checkbox';
+      toggle.checked = !hidden;
+      toggle.value = card.offerId;
+      toggle.setAttribute('aria-label', 'Exibir ' + labelText + ' na vitrine');
+      const toggleLabel = el('label');
+      toggleLabel.className = 'promotion-list-visible';
+      toggleLabel.append(toggle, 'Na vitrine');
+      toggle.addEventListener('change', () => {
+        if (!canChange()) return;
+        card.setOfferHidden(!toggle.checked);
+        renderOffers();
+        [...products.querySelectorAll('input')].find(input => input.value === card.offerId)?.focus();
+        saveReminder(toggle.checked ? 'Produto selecionado.' : 'Produto desmarcado.');
+      });
+      item.append(info, inspect, toggleLabel);
+      if (hidden) hiddenCount++;
+      else if (visible && storeIsVisible) alreadyVisible++;
+      else waiting++;
       rows.push(item);
     }
     if (!cards.length) {
@@ -140,7 +181,7 @@ export function createPromotionListsEditor({ getDraft, getProducts, addProduct, 
     if (waiting) detail.push(waiting + ' para publicar');
     if (hiddenCount) detail.push(hiddenCount === 1 ? '1 oculto' : hiddenCount + ' ocultos');
     summary.textContent = detail.join(' · ');
-    showAll.disabled = !hiddenCount || !canChange();
+    showAll.disabled = !cards.length || !canChange();
   }
 
   function render() {
@@ -240,10 +281,14 @@ export function createPromotionListsEditor({ getDraft, getProducts, addProduct, 
   showAll.addEventListener('click', () => {
     const draft = getDraft();
     const active = draft && selected(draft);
-    if (!active) return;
+    if (!active || !canChange()) return;
     const ids = new Set(active.offers);
-    show(getProducts().filter(card => ids.has(card.offerId) && card.isOfferHidden()));
-    add.focus();
+    const cards = getProducts().filter(card => ids.has(card.offerId));
+    if (!cards.length) return;
+    cards.forEach(card => card.setOfferHidden(false));
+    renderOffers();
+    saveReminder('Lista inteira selecionada (' + cards.length + (cards.length === 1 ? ' produto).' : ' produtos).'));
+
   });
 
   return {
@@ -253,6 +298,7 @@ export function createPromotionListsEditor({ getDraft, getProducts, addProduct, 
       search.value = '';
       message('');
       members.closest('details').open = false;
+      if (details.open) details.close();
     },
     read(draft, offers) {
       const available = new Set(offers.map(offer => offer.offerId));

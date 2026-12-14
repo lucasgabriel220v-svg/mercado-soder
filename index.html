@@ -307,10 +307,19 @@ body:has(.product-screen[open]){overflow:hidden}
 .promotion-list-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .promotion-list-products{margin:12px 0 0;padding:0;list-style:none}
 .promotion-list-products li{
-  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px 14px;
+  display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:8px 14px;
   padding:11px 0;border-top:1px solid var(--list-border)
 }
 .promotion-list-info{min-width:0}
+.editor .promotion-list-products .promotion-list-visible{
+  display:flex;align-items:center;justify-content:flex-end;gap:7px;min-height:44px;
+  padding:4px 2px;color:var(--list-accent);white-space:nowrap;cursor:pointer
+}
+.editor .promotion-list-visible input{width:18px;height:18px;padding:0;margin:0;flex:none;accent-color:var(--list-accent)}
+.promotion-list-details .promotion-list-photo{width:100%;max-height:min(43vh,300px);object-fit:contain}
+.editor .promotion-list-details h2{margin-bottom:6px;overflow-wrap:anywhere}
+.promotion-list-details p{overflow-wrap:anywhere}
+.promotion-list-notice{color:var(--list-muted);font-size:13px}
 .promotion-list-product-name{display:block;font-weight:720;overflow-wrap:anywhere}
 .promotion-list-price{display:inline-block;margin:4px 7px 0 0;color:var(--list-accent);font-size:13px;font-weight:700}
 .promotion-list-badge{display:inline-block;margin-top:5px;padding:3px 7px;border-radius:6px;color:var(--list-muted);font-size:11px;font-weight:700;background:var(--list-hidden)}
@@ -333,8 +342,9 @@ body:has(.product-screen[open]){overflow:hidden}
   .promotion-list-tool{align-items:stretch;flex-direction:column}
   .promotion-list-tool label{flex:auto}
   .promotion-list-actions button{flex:1 1 165px}
-  .promotion-list-products li{grid-template-columns:minmax(0,1fr)}
-  .promotion-list-products li button{justify-self:start}
+  .promotion-list-products li{grid-template-columns:minmax(0,1fr) auto;gap:6px 10px}
+  .promotion-list-products li button{grid-column:1;justify-self:start}
+  .promotion-list-products .promotion-list-visible{grid-column:2;grid-row:1 / span 2}
 }
 .editor-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:14px}
 .editor [role="status"]{margin-bottom:0}
@@ -476,7 +486,7 @@ body:has(.product-image-search[open]){overflow:hidden}
       </div>
       <details class="hours-editor">
         <summary>Aberto agora e horários especiais</summary>
-        <p class="editor-help">Informe abertura e fechamento no horário de Porto Alegre. Na semana, deixe vazios os dias fechados. Se a loja fecha depois da meia-noite, informe o horário do dia seguinte.</p>
+        <p class="editor-help">Informe abertura e fechamento no horário de Porto Alegre. Deixe vazios os dias fechados. Use Segundo período se a loja fechar e reabrir no mesmo dia. Se fechar depois da meia-noite, informe o horário do dia seguinte.</p>
         <div id="store-weekly" class="editor-grid"></div>
         <h3>Feriados e outras datas especiais</h3>
         <p class="editor-help">Para indicar que a loja fecha em uma data, preencha só a data.</p>
@@ -521,6 +531,7 @@ body:has(.product-image-search[open]){overflow:hidden}
       <div id="promotion-list-current" class="promotion-list-card" hidden>
         <h4 id="promotion-list-name"></h4>
         <p id="promotion-list-summary" class="promotion-list-summary"></p>
+        <p id="promotion-list-store-notice" class="promotion-list-notice" hidden>Esta aba está oculta. Marque “Mostrar aba na vitrine” em Vitrine para exibir as ofertas ao publicar.</p>
         <div class="promotion-list-actions">
           <button type="button" id="show-promotion-list" class="primary">Colocar lista inteira na vitrine</button>
           <button type="button" id="add-list-product">Novo produto para a lista</button>
@@ -614,6 +625,14 @@ body:has(.product-image-search[open]){overflow:hidden}
     </div>
   </div>
 </dialog>
+<dialog id="promotion-list-details" class="editor profile-dialog promotion-list-details" aria-labelledby="promotion-list-detail-name">
+  <h2 id="promotion-list-detail-name"></h2>
+  <p id="promotion-list-detail-price"></p>
+  <img id="promotion-list-detail-photo" class="promotion-list-photo" alt="" hidden>
+  <p id="promotion-list-detail-no-photo" hidden>Sem foto disponível.</p>
+  <p id="promotion-list-detail-description" hidden></p>
+  <button type="button" id="promotion-list-detail-close" autofocus>Fechar detalhes</button>
+</dialog>
 <dialog id="transfer-ownership" class="editor profile-dialog" aria-labelledby="transfer-title">
   <form id="transfer-ownership-form">
     <h2 id="transfer-title">Transferir propriedade</h2>
@@ -691,7 +710,7 @@ body:has(.product-image-search[open]){overflow:hidden}
   <p id="profile-status" role="status"></p>
 </dialog>
 <script type="module">
-import { businessHours, describeHours, hoursLines } from './store-hours.mjs?v=1';
+import { businessHours, describeHours, hoursLines } from './store-hours.mjs?v=2';
 import { compareOffer } from './offer-comparison.mjs?v=1';
 
 const initialProducts = [
@@ -727,6 +746,9 @@ let current = initialContent;
 let selectedStore = 0;
 let selectedCategory = '';
 let visibleCatalog = [];
+let catalogRevision = -1;
+const offerCards = new WeakMap();
+const offerKeywords = new WeakMap();
 const tabHours = new Map();
 let visitDate;
 const search = document.getElementById('search');
@@ -783,7 +805,8 @@ function safeImage(value) {
 
 function searchText(value) {
   return value.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('pt-BR')
-    .replace(/\s+/g, ' ').trim();
+    .replace(/(\d)(?=(?:kg|ml|g|l)\b)/g, '$1 ')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 }
 
 function renderCategories() {
@@ -944,80 +967,91 @@ function renderProducts() {
   const list = current.products.filter(product => {
     if (selectedCategory && product.category !== selectedCategory) return false;
     if (!query.length) return true;
-    const keywords = searchText([product.name, product.category].join(' '));
-    return query.every(term => keywords.includes(term));
+    if (!offerKeywords.has(product)) offerKeywords.set(product, searchText(product.name + ' ' + product.category));
+    return query.every(term => offerKeywords.get(product).includes(term));
   });
   if (sort.value === 'low') list.sort((left, right) => left.price - right.price);
   if (sort.value === 'high') list.sort((left, right) => right.price - left.price);
   if (sort.value === 'featured') {
     list.sort((left, right) => Number(right.featured === true) - Number(left.featured === true));
   }
-  count.textContent = list.length === 1 ? '1 oferta' : list.length + ' ofertas';
-  results.replaceChildren(...list.map((product, index) => {
-    const card = element('article', 'product');
-    card.id = product.offerId;
-    card.tabIndex = -1;
-    const featured = product.featured === true;
-    card.classList.toggle('featured', featured);
-    const photo = element('div', 'photo');
-    const info = element('div', 'info');
-    const badge = featured ? element('span', 'tag featured', 'Destaque')
-      : current.copy.offerBadge ? element('span', 'tag', current.copy.offerBadge) : null;
-    const source = displayImage(product);
-    if (source) {
-      card.classList.add('has-image');
-      const image = document.createElement('img');
-      image.alt = product.name;
-      image.loading = index === 0 ? 'eager' : 'lazy';
-      image.decoding = 'async';
-      if (index === 0) image.fetchPriority = 'high';
-      image.addEventListener('error', () => {
-        card.classList.remove('has-image');
-        if (badge) info.prepend(badge);
-        photo.remove();
-      }, { once: true });
-      image.src = source;
-      photo.append(image);
+  const label = list.length === 1 ? '1 oferta' : list.length + ' ofertas';
+  if (count.textContent !== label) count.textContent = label;
+  const cards = list.map((product, index) => {
+    if (!offerCards.has(product)) offerCards.set(product, buildOfferCard(current, product, index));
+    return offerCards.get(product);
+  });
+  if (cards.length) {
+    if (results.children.length !== cards.length || cards.some((card, index) => card !== results.children[index])) {
+      results.replaceChildren(...cards);
     }
-    if (badge) (source ? photo : info).append(badge);
-    const price = element('div', 'price-line');
-    price.append(element('span', 'price', money.format(product.price)), element('span', 'unit', '/ ' + product.unit));
-    const open = element('button', 'offer-open', product.name);
-    open.type = 'button';
-    open.setAttribute('aria-haspopup', 'dialog');
-    const store = current;
-    open.addEventListener('click', () => showProduct(store, product, open));
-    const title = element('h3');
-    title.append(open);
-    info.append(element('div', 'cat', product.category), title);
-    if (product.sponsored === true) info.append(element('span', 'tag sponsored', 'Patrocinado'));
-    info.append(price);
-    const validity = offerValidity(store, product);
-    if (validity) info.append(element('div', 'note', validity));
-    if (product.desc) info.append(element('div', 'desc', product.desc));
-    const share = element('a', 'offer-share', 'Compartilhar no WhatsApp');
-    share.href = offerShareUrl(store, product);
-    share.target = '_blank';
-    share.rel = 'noopener noreferrer';
-    share.setAttribute('aria-label', 'Compartilhar ' + product.name + ' no WhatsApp');
-    const copy = element('button', 'copy-link', 'Copiar link');
-    copy.type = 'button';
-    copy.dataset.url = productLink(store, product);
-    copy.setAttribute('aria-label', 'Copiar link de ' + product.name);
-    const actions = element('div', 'share-actions');
-    actions.append(share, copy);
-    bindCopyLink(copy);
-    info.append(actions);
-    if (source) card.append(photo);
-    card.append(info);
-    return card;
-  }));
-  if (!list.length) {
+  } else {
     const message = current.products.length
       ? 'Nenhuma oferta encontrada. Ajuste a busca ou limpe os filtros.'
       : 'Esta loja ainda não tem ofertas na vitrine.';
-    results.append(element('div', 'empty', message));
+    if (results.children.length !== 1 || results.firstElementChild.textContent !== message) {
+      results.replaceChildren(element('div', 'empty', message));
+    }
   }
+}
+
+function buildOfferCard(store, product, index) {
+  const card = element('article', 'product');
+  card.id = product.offerId;
+  card.tabIndex = -1;
+  const featured = product.featured === true;
+  card.classList.toggle('featured', featured);
+  const photo = element('div', 'photo');
+  const info = element('div', 'info');
+  const badge = featured ? element('span', 'tag featured', 'Destaque')
+    : store.copy.offerBadge ? element('span', 'tag', store.copy.offerBadge) : null;
+  const source = displayImage(product);
+  if (source) {
+    card.classList.add('has-image');
+    const image = document.createElement('img');
+    image.alt = product.name;
+    image.loading = index === 0 ? 'eager' : 'lazy';
+    image.decoding = 'async';
+    if (index === 0) image.fetchPriority = 'high';
+    image.addEventListener('error', () => {
+      card.classList.remove('has-image');
+      if (badge) info.prepend(badge);
+      photo.remove();
+    }, { once: true });
+    image.src = source;
+    photo.append(image);
+  }
+  if (badge) (source ? photo : info).append(badge);
+  const price = element('div', 'price-line');
+  price.append(element('span', 'price', money.format(product.price)), element('span', 'unit', '/ ' + product.unit));
+  const open = element('button', 'offer-open', product.name);
+  open.type = 'button';
+  open.setAttribute('aria-haspopup', 'dialog');
+  open.addEventListener('click', () => showProduct(store, product, open));
+  const title = element('h3');
+  title.append(open);
+  info.append(element('div', 'cat', product.category), title);
+  if (product.sponsored === true) info.append(element('span', 'tag sponsored', 'Patrocinado'));
+  info.append(price);
+  const validity = offerValidity(store, product);
+  if (validity) info.append(element('div', 'note', validity));
+  if (product.desc) info.append(element('div', 'desc', product.desc));
+  const share = element('a', 'offer-share', 'Compartilhar no WhatsApp');
+  share.href = offerShareUrl(store, product);
+  share.target = '_blank';
+  share.rel = 'noopener noreferrer';
+  share.setAttribute('aria-label', 'Compartilhar ' + product.name + ' no WhatsApp');
+  const copy = element('button', 'copy-link', 'Copiar link');
+  copy.type = 'button';
+  copy.dataset.url = productLink(store, product);
+  copy.setAttribute('aria-label', 'Copiar link de ' + product.name);
+  const actions = element('div', 'share-actions');
+  actions.append(share, copy);
+  bindCopyLink(copy);
+  info.append(actions);
+  if (source) card.append(photo);
+  card.append(info);
+  return card;
 }
 
 function createStore(index) {
@@ -1158,9 +1192,12 @@ window.soderStorefront = {
   displayImage,
   shareStoreId: () => current.storeId,
   unavailable() {
+    if (catalogRevision >= 0) return;
     showStoreStatus('Não foi possível carregar as ofertas. Atualize a página para tentar novamente.');
   },
-  display(content) {
+  display(content, revision) {
+    if (Number.isSafeInteger(revision) && revision <= catalogRevision) return;
+    if (Number.isSafeInteger(revision)) catalogRevision = revision;
     const visible = listStores(content).flatMap((store, index) => store.visible
       ? [{ store: { ...store, products: store.products.filter(product => product.hidden !== true) }, index }]
       : []);
@@ -1242,8 +1279,8 @@ document.addEventListener('visibilitychange', () => {
   if (!document.hidden) refreshHours();
 });
 </script>
-<script type="module" src="./offer-notifications.js?v=4"></script>
-<script type="module" src="./storefront-admin.js?v=27"></script>
+<script type="module" src="./offer-notifications.js?v=5"></script>
+<script type="module" src="./storefront-admin.js?v=29"></script>
 <script type="module" src="./site-share.js?v=4"></script>
 <script type="module" src="./site-analytics.js?v=1"></script>
 </body>
