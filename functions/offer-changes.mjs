@@ -13,7 +13,7 @@ export function offerSnapshot(content) {
     const note = normalize(store.copy?.productNote ?? '');
     const offers = new Map();
     for (const [index, product] of store.products.entries()) {
-      if (!product || typeof product.name !== 'string' || typeof product.unit !== 'string' || !Number.isFinite(product.price)) continue;
+      if (!product || product.hidden === true || typeof product.name !== 'string' || typeof product.unit !== 'string' || !Number.isFinite(product.price)) continue;
       const validity = product.noDate === true ? '' : note;
       const id = JSON.stringify([normalize(product.name), product.price, normalize(product.unit), validity]);
       const linkId = /^oferta-[a-z0-9-]{1,48}$/.test(product.offerId ?? '')

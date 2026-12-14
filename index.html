@@ -243,6 +243,7 @@ body:has(.product-screen[open]){overflow:hidden}
 .editor .store-editor-tab .remove-store:hover{background:#fbe9e7}
 .editor .store-visibility{display:flex;align-items:center;gap:8px}
 .editor .store-visibility input{width:16px;height:16px;margin:0;accent-color:#173f32}
+.editor .offer-editor-hidden{border-style:dashed}
 .editor-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:14px}
 .editor [role="status"]{margin-bottom:0}
 .editor #editor-access-list{padding:0;list-style:none}.editor #editor-access-list li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid #ece9df;overflow-wrap:anywhere}.editor #access-form{margin-bottom:24px}.editor #editor-email{max-width:420px}
@@ -991,7 +992,9 @@ window.soderStorefront = {
     showStoreStatus('Não foi possível carregar as ofertas. Atualize a página para tentar novamente.');
   },
   display(content) {
-    const visible = listStores(content).map((store, index) => ({ store, index })).filter(({ store }) => store.visible);
+    const visible = listStores(content).flatMap((store, index) => store.visible
+      ? [{ store: { ...store, products: store.products.filter(product => product.hidden !== true) }, index }]
+      : []);
     this.comparisonEnabled = content.comparisonEnabled !== false;
     document.getElementById('profile-compare-toggle').checked = this.comparisonEnabled;
     visibleCatalog = visible.map(({ store }) => store);
@@ -1065,8 +1068,8 @@ document.addEventListener('visibilitychange', () => {
   if (!document.hidden) refreshHours();
 });
 </script>
-<script type="module" src="./offer-notifications.js?v=3"></script>
-<script type="module" src="./storefront-admin.js?v=23"></script>
+<script type="module" src="./offer-notifications.js?v=4"></script>
+<script type="module" src="./storefront-admin.js?v=24"></script>
 <script type="module" src="./site-share.js?v=2"></script>
 <script type="module" src="./site-analytics.js?v=1"></script>
 </body>

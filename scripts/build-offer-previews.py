@@ -63,6 +63,8 @@ def visible_offers(catalog):
         store_name = store.get('storeName') or ('Menino Deus' if store_index == 0 else f'Loja {store_index + 1}')
         note = store.get('copy', {}).get('productNote', '')
         for index, product in enumerate(store.get('products', [])):
+            if product.get('hidden') is True:
+                continue
             offer_id = product.get('offerId', '')
             if not SAFE_OFFER.fullmatch(offer_id):
                 offer_id = 'oferta-' + str(index + 1)

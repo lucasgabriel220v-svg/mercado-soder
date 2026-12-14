@@ -1,4 +1,4 @@
-import { isStoreId, offerSnapshot, newOffers, offerMessage } from './functions/offer-changes.mjs?v=3';
+import { isStoreId, offerSnapshot, newOffers, offerMessage } from './functions/offer-changes.mjs?v=4';
 import { offerVapidKey } from './offer-push-config.js?v=1';
 
 const key = 'soder-offer-notifications-v1';

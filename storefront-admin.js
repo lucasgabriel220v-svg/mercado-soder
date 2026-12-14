@@ -351,6 +351,18 @@ function addProduct(product = {}, focus = false) {
     photoStatus.textContent = '';
     refreshPreview();
   });
+  const visibility = document.createElement('button');
+  visibility.type = 'button';
+  let hidden = product.hidden === true;
+  function updateVisibility() {
+    visibility.textContent = hidden ? 'Mostrar na vitrine' : 'Ocultar da vitrine';
+    card.classList.toggle('offer-editor-hidden', hidden);
+  }
+  visibility.addEventListener('click', () => {
+    hidden = !hidden;
+    updateVisibility();
+  });
+  updateVisibility();
   const actions = document.createElement('div');
   actions.className = 'editor-actions';
   const photos = document.createElement('details');
@@ -381,7 +393,7 @@ function addProduct(product = {}, focus = false) {
   const photoActions = document.createElement('div');
   photoActions.className = 'editor-actions';
   photoActions.append(removeImage);
-  actions.append(preview, imageSearch, remove);
+  actions.append(preview, imageSearch, visibility, remove);
   photos.append(photoSummary, photoFields, photoActions);
   card.append(legend, grid, noDateLabel, featuredLabel, sponsoredLabel, actions, photos, photoStatus);
   refreshPreview();
@@ -399,7 +411,8 @@ function addProduct(product = {}, focus = false) {
     }
     return {
       ...values, offerId, img: image, featured: featured.checked, sponsored: sponsored.checked,
-      ...(noDate.checked && { noDate: true })
+      ...(noDate.checked && { noDate: true }),
+      ...(hidden && { hidden: true })
     };
   };
   productList.append(card);
